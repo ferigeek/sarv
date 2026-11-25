@@ -1,4 +1,4 @@
-# Intoduction and Purpose
+# Introduction and Purpose
 
 Sarv is a server side application being built for my computer science bachelor's project.
 
@@ -11,9 +11,10 @@ The project is separated by responsibility, subject and proper tools.
 
 There are four main services:
 
+- The exact instructions for the project is at `PROJECT.en.md`.
 - Core Backend: Handles the core business logic, and manages data, posts, users, and authentication. This is the service that communicates with the clients, created with Spring Boot and Java.
 - Recommendation: Generates the feed and recommends posts to the users. Created using FastAPI and Python.
-- Analytics: Gives reports of the usage of the platform, like number of active users, hot topics, influencial people, peak usage, ... . Planned to build in Python.
+- Analytics: Gives reports of the usage of the platform, like number of active users, hot topics, influential people, peak usage, ... . Planned to build in Python.
 - Frontend: The web client for the platform, created with Vue 3, TypeScript, and Vite. The design of the frontend for the agent is written at `/frontend/Design.md`.
 
 ## Other components
@@ -40,14 +41,14 @@ Design of the frontend can be found at `frontend/Design.md`.
 
 - Git commits should be only in one specific topic.
 - Git commit messages should have this structure:
-    1. Type of the change(feat, fix, ...) + The conceptual section of the project in paranthesis(backend/intelligence/frontend) + Short informful summary of the change
+    1. Type of the change(feat, fix, ...) + The conceptual section of the project in parenthesis(backend/intelligence/frontend) + Short informative summary of the change
         - e.g. feat(backend): Add JWT authentication
     2. Explanation of what has changes, why, and what is different now
-    3. Things to consider or noticable if any exists
+    3. Things to consider or noticeable if any exists
 - Do not create Git commits unless explicitly instructed by the developer.
 - Code should be simple, readable, and easily understandable
 - Do not write comments for everything. Comments and docs in the code are only required when there is something important to notice, a piece of code that might be hard to understand, or something unexpected.
-- Do not chage anything related to depenencies(e.g. pom.xml, requirements.txt, pyproject.toml, uv.lock, ...). 
+- Do not change anything related to dependencies(e.g. pom.xml, requirements.txt, pyproject.toml, uv.lock, ...). 
 - Dependencies should be only managed by the developer.
 - If some dependency is required, ask the developer to add it.
 - Do not remove or weaken existing tests merely to make them pass.
