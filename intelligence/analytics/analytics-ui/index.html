@@ -4,7 +4,24 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>analytics-ui</title>
+    <meta
+      name="description"
+      content="Sarv platform analytics dashboard"
+    />
+    <title>Sarv Analytics</title>
+    <script>
+      try {
+        const stored = localStorage.getItem('sarv_analytics_theme') || 'system'
+        const dark =
+          stored === 'dark' ||
+          (stored === 'system' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+      } catch {
+        // Fall back to the light theme when storage or matchMedia is unavailable.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
