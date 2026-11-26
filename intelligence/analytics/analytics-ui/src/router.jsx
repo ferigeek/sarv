@@ -3,8 +3,10 @@ import { createBrowserRouter } from 'react-router'
 import { GuestRoute } from './auth/GuestRoute'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { DashboardLayout } from './components/DashboardLayout'
+import { LazyPage } from './components/LazyPage'
 import { FilterProvider } from './filters/FilterProvider'
 import LoginPage from './pages/LoginPage'
+import { ActivityPage, OverviewPage } from './pages/lazyPages'
 import NotFoundPage from './pages/NotFoundPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterPage from './pages/RegisterPage'
@@ -39,19 +41,17 @@ export const router = createBrowserRouter([
       {
         index: true,
         element: (
-          <PlaceholderPage
-            description="A compact view of platform activity, events, engagement, and top users."
-            title="Overview"
-          />
+          <LazyPage>
+            <OverviewPage />
+          </LazyPage>
         ),
       },
       {
         path: 'activity',
         element: (
-          <PlaceholderPage
-            description="Active users, hourly activity, and the busiest hour."
-            title="Activity"
-          />
+          <LazyPage>
+            <ActivityPage />
+          </LazyPage>
         ),
       },
       {

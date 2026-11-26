@@ -151,6 +151,116 @@ body {
   gap: 20px;
 }
 
+.page-fallback {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-height: 50vh;
+}
+
+.kpi-card {
+  height: 100%;
+}
+
+.kpi-card-content {
+  align-items: flex-start;
+  display: flex;
+  gap: 14px;
+}
+
+.kpi-card-icon {
+  align-items: center;
+  background: var(--app-accent-soft);
+  border-radius: 10px;
+  color: var(--app-accent);
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 18px;
+  height: 38px;
+  justify-content: center;
+  width: 38px;
+}
+
+.kpi-card-body {
+  min-width: 0;
+}
+
+.kpi-card-caption {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: 6px;
+}
+
+.report-card {
+  height: 100%;
+}
+
+.report-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.report-card-subtitle {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.report-card-state {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.report-card-state .ant-alert {
+  max-width: 540px;
+  width: 100%;
+}
+
+.active-user-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.active-user-display {
+  font-size: 12px;
+}
+
+.viewing-source-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  padding: 8px 0;
+}
+
+.viewing-source-item {
+  background: var(--app-bg);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+}
+
+.viewing-source-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.viewing-source-value {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.viewing-source-samples {
+  font-size: 12px;
+}
+
 .page-title {
   align-items: flex-start;
   display: flex;
