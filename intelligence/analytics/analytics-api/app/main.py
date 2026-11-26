@@ -14,6 +14,8 @@ from app.routers import (
     events,
     health,
     peak_hours,
+    users,
+    viewing_time,
 )
 
 log = logging.getLogger("analytics")
@@ -53,3 +55,5 @@ app.include_router(activity.router, prefix="/api/analytics", tags=["analytics"])
 app.include_router(peak_hours.router, prefix="/api/analytics", tags=["analytics"])
 app.include_router(events.router, prefix="/api/analytics", tags=["analytics"])
 app.include_router(engagement.router, prefix="/api/analytics", tags=["analytics"])
+app.include_router(viewing_time.router, prefix="/api/analytics", tags=["analytics"])
+app.include_router(users.router, prefix="/api/analytics", tags=["analytics"])
