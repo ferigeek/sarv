@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import DEFAULT_SECRET, settings
 from app.db import analytics_engine, core_engine
 from app.errors import register_exception_handlers
-from app.routers import health
+from app.routers import auth, health
 
 log = logging.getLogger("analytics")
 
@@ -41,3 +41,4 @@ app.add_middleware(
 register_exception_handlers(app)
 
 app.include_router(health.router)
+app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
