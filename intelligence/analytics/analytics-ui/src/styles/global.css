@@ -268,6 +268,10 @@ body {
   gap: 6px;
 }
 
+.leaderboard-search {
+  width: 260px;
+}
+
 .page-title {
   align-items: flex-start;
   display: flex;
@@ -489,6 +493,10 @@ body {
 
   .viewing-filter {
     align-items: flex-start;
+  }
+
+  .leaderboard-search {
+    width: 100%;
   }
 
   .range-controls.vertical .ant-picker,

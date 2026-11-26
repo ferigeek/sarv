@@ -10,12 +10,12 @@ import {
   ActivityPage,
   EngagementPage,
   EventsPage,
+  MostActiveUsersPage,
   OverviewPage,
   PeakHoursPage,
   ViewingTimePage,
 } from './pages/lazyPages'
 import NotFoundPage from './pages/NotFoundPage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterPage from './pages/RegisterPage'
 
 export const router = createBrowserRouter([
@@ -96,10 +96,9 @@ export const router = createBrowserRouter([
       {
         path: 'most-active-users',
         element: (
-          <PlaceholderPage
-            description="The users with the highest event counts in the selected range."
-            title="Most active users"
-          />
+          <LazyPage>
+            <MostActiveUsersPage />
+          </LazyPage>
         ),
       },
     ],
