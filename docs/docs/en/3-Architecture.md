@@ -27,7 +27,7 @@ graph TD
     subgraph System Boundary
         Backend(Core Backend / Spring Boot)
         Recommender(Recommendation Service / Python)
-        Analytics(Analytics Subsystem / Python - planned)
+        Analytics(Analytics Subsystem / Python)
         Postgres[(PostgreSQL Database)]
     end
 
@@ -36,9 +36,9 @@ graph TD
     Backend -- SQL --> Postgres
     Backend -- Binary Read/Write --> LocalFileStorage
     Recommender -- SQL --> Postgres
+    Analytics -- SQL read-only --> Postgres
 
     Backend -- HTTP REST --> Recommender
-    Backend -. Async Event Flow - planned .-> Analytics
     Backend -. Metrics - planned .-> Monitoring
 ```
 
@@ -106,11 +106,11 @@ Since this subsystem does not maintain persistent internal state, multiple insta
 ---
 ## Analytics Subsystem
 
-The Analytics Subsystem is responsible for processing user behavior data and generating statistical insights for administrators. It is **implemented** as an offline Python (FastAPI) service aggregating `event_logs`/`users` — see [8-Analytics.md](./8-Analytics.md).
+The Analytics Subsystem is responsible for processing user behavior data and generating statistical insights for administrators. It is **implemented** as an offline Python (FastAPI) service that queries `event_logs`/`users` read-only and keeps dashboard accounts in a separate `sarv_analytics` database — see [8-Analytics.md](./8-Analytics.md).
 
 Unlike the Recommendation System, which operates directly within user-facing workflows, the Analytics Subsystem functions asynchronously and does not affect request response times.
 
-User activities such as content views, likes, comments, and follow actions are recorded during normal system operation in the `event_logs` table. These events are intended to be periodically processed to generate analytical information and system-wide metrics.
+User activities such as content views, likes, comments, and follow actions are recorded during normal system operation in the `event_logs` table. The analytics API aggregates them on demand for the selected time range.
 
 The resulting insights can be used for administrative reporting, user behavior analysis, platform activity monitoring, and evaluation of recommendation algorithms.
 

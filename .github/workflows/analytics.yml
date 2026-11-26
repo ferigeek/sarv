@@ -21,7 +21,7 @@ jobs:
     env:
       PYTHONPATH: ${{ github.workspace }}/intelligence/analytics/analytics-api
       DB_PASSWORD: test
-      ANALYTICS_SECRET_KEY: test-secret
+      ANALYTICS_SECRET_KEY: test-secret-key-with-at-least-32-bytes
       ANALYTICS_DB_NAME: sarv_analytics
     steps:
       - name: Checkout

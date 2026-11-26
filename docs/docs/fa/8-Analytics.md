@@ -1,247 +1,391 @@
 # سرویس تحلیل داده (Analytics Service)
 
-این سند سرویس تحلیل داده را توصیف می‌کند — یک سرویس مستقل پایتون (FastAPI) که داده‌های `event_logs` و `users` را به گزارش‌های آماری برای مدیر سیستم تبدیل می‌کند (UC-16).
+سرویس تحلیل داده یک برنامه مستقل FastAPI در مسیر
+`intelligence/analytics/analytics-api` است که گزارش‌های JSON را برای داشبورد
+تحلیل داده (UC-16) ارائه می‌کند. داشبورد React در پروژه مجاور
+`analytics-ui` قرار دارد.
 
-این سند هدف، ساختار پروژه، راه‌اندازی سریع، پیکربندی، قراردادهای مشترک کوئری‌ها، مرجع API، تست/CI و وضعیت پیاده‌سازی را پوشش می‌دهد و **وضعیت فعلی پیاده‌سازی** را منعکس می‌کند.
+این سرویس دو مسئولیت پایگاه داده دارد:
+
+- **گزارش‌ها:** کوئری‌های فقط‌خواندنی روی پایگاه داده اصلی برنامه (`sarv`)،
+  به‌ویژه جدول‌های `event_logs` و `users`.
+- **احراز هویت:** حساب‌های داشبورد در پایگاه داده جداگانه
+  `sarv_analytics`.
+
+هیچ داده‌ای از برنامه اصلی در `sarv_analytics` کپی نمی‌شود و فرایند ETL یا
+داده‌افزایی وجود ندارد.
 
 ---
 
 ## نمای کلی
 
-سرویس تحلیل داده کاربران را مدیریت نمی‌کند و داده‌ای ذخیره نمی‌کند. این سرویس پایگاه داده مشترک PostgreSQL را می‌خواند و شاخص‌های تجمیعی را روی بازه زمانی درخواستی برمی‌گرداند. برخلاف سیستم Recommendation که در مسیر بحرانی درخواست‌های فید قرار دارد، تحلیل داده آفلاین کار می‌کند و هیچ تأثیری بر تأخیر تجربه کاربران ندارد.
+- فقط خواندن از پایگاه داده اصلی؛ این محدودیت در سطح اتصال SQLAlchemy اعمال
+  می‌شود.
+- پایگاه داده جداگانه برای حساب‌های داشبورد.
+- احراز هویت بدون حالت با JWT؛ بدون نشست سمت سرور.
+- API صرفاً JSON؛ بدون قالب HTML یا فایل‌های استاتیک داشبورد.
+- کوئری‌های بازه‌ای سنگین با `MAX_BUCKETS = 1000` محدود می‌شوند.
+- تجمیع ساعت‌روز بر اساس UTC ثابت است.
 
-ویژگی‌های کلیدی:
+پوشش داشبورد:
 
-- آفلاین — فقط تجمیع خواندنی روی `event_logs` و `users` (بدون نوشتن)
-- بدون حالت (Stateless) — قابل مقیاس افقی
-- پایگاه داده مشترک — فقط خواندن؛ کوئری‌های بازه‌ای سنگین با `MAX_BUCKETS` محدود می‌شوند
-- تک‌حساب مدیر — اعتبارنامه محیطی، نشست‌های کوکی امضاشده (به بخش [احراز هویت](#احراز-هویت) مراجعه کنید)؛ بدون ثبت‌نام، طبق طراحی
-
-پوشش اقلام داشبورد (UC-16):
-
-| قلم داشبورد | نقطه پایانی |
+| بخش داشبورد | نقطه پایانی |
 |---|---|
-| کاربران فعال | `GET /users/active`، `GET /usage/activity`، بخش active در `GET /users/engagement` |
-| ساعات اوج فعالیت | `GET /usage/peak-hours` |
-| نمودارهای تعامل | `GET /users/engagement`، `GET /events/breakdown` |
-| میانگین زمان مشاهده فید | `GET /engagement/viewing-time` |
-| پرکارترین کاربران | `GET /users/most-active` |
+| فعالیت | `GET /api/analytics/activity` |
+| تفکیک رویدادها | `GET /api/analytics/events` |
+| تعامل کاربران | `GET /api/analytics/engagement` |
+| ساعات اوج | `GET /api/analytics/peak-hours` |
+| زمان مشاهده | `GET /api/analytics/viewing-time` |
+| پرکارترین کاربران | `GET /api/analytics/most-active-users` |
 
 ---
 
 ## ساختار پروژه
 
 ```
-intelligence/analytics/
-  main.py              # فقط راه‌اندازی اپ: lifespan و include_router (۶ مورد)
-  api/                 # یک ماژول روتر برای هر دامنه (مسیرها + مدل‌های پاسخ)
-    activity.py        # /users/active ،/usage/activity
-    breakdown.py       # /events/breakdown
-    engagement.py      # /users/engagement
-    peak_hours.py      # /usage/peak-hours
-    viewing_time.py    # /engagement/viewing-time
-    rankings.py        # /users/most-active
-    _common.py         # or_422(): تبدیل ValueError به خطای 422
-  db/
-    pool.py            # استخر اتصال مشترک (حداقل ۲، حداکثر ۱۰)
-    queries/           # یک ماژول برای هر دامنه + ‎_common.py
-  tests/               # یونیت‌تست استاندارد + ‎fakes.py (استخر جعلی)
+intelligence/analytics/analytics-api/
+  app/
+    main.py                 # راه‌اندازی اپ، CORS، روترها، lifespan
+    config.py               # پیکربندی با pydantic-settings
+    db.py                   # موتور فقط‌خواندنی هسته + موتور تحلیل
+    models.py               # dashboard_users
+    security.py             # bcrypt و JWT
+    dependencies.py         # نشست پایگاه داده و کاربر جاری
+    errors.py               # تبدیل خطاهای اعتبارسنجی به 422
+    routers/                # احراز هویت، سلامت، و یک روتر برای هر بخش
+    reports/                # کوئری‌های تجمیعی SQLAlchemy
+    schemas/                # مدل‌های درخواست/پاسخ Pydantic
+  alembic/                  # مایگریشن‌های حساب داشبورد
+  tests/                    # تست با unittest استاندارد
 ```
-
-کمک‌متدهای مشترک کوئری‌ها در `db/queries/_common.py` قرار دارند: `parse_interval`، `build_bucket_starts`، `gap_fill`، `MAX_BUCKETS = 1000`، `validate_range` و `resolve_buckets` (اعتبارسنجی بازه + بازه زمانی + سقف باکت در یک فراخوانی). اتصال استخر به صورت تنبل داخل توابع کوئری وارد می‌شود تا کمک‌متدهای خالص بدون پیکربندی دیتابیس قابل واردکردن بمانند.
 
 ---
 
 ## راه‌اندازی سریع
 
-**محلی (بدون داکر):**
+**محلی، بدون داکر:**
 
 ```bash
-cd intelligence/analytics
+cd intelligence/analytics/analytics-api
 uv sync
-export DB_URL=postgresql://postgres:your-password@localhost:5432/sarv
-PYTHONPATH=.. uv run uvicorn analytics.main:app --port 8001
-curl "http://localhost:8001/usage/activity?start_time=2026-01-01T00:00:00Z&end_time=2026-01-08T00:00:00Z&interval=1d"
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --port 8001
 ```
 
-رابط Swagger به صورت خودکار در `http://localhost:8001/docs` در دسترس است (پشت صفحه ورود).
+فایل `.env` ریشه پروژه هنگام اجرا از این مسیر به‌صورت خودکار خوانده می‌شود.
+حداقل مقادیر لازم:
+
+```dotenv
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=sarv
+DB_USERNAME=postgres
+DB_PASSWORD=...
+ANALYTICS_DB_NAME=sarv_analytics
+ANALYTICS_SECRET_KEY=...
+```
+
+رابط Swagger در `http://localhost:8001/docs` در دسترس است.
+
+ثبت اولین حساب داشبورد:
+
+```bash
+curl -X POST http://localhost:8001/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"change-me-123"}'
+```
+
+ورود و فراخوانی یک گزارش:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8001/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"change-me-123"}' | jq -r .access_token)
+
+curl "http://localhost:8001/api/analytics/activity?interval=1h" \
+  -H "Authorization: Bearer $TOKEN"
+```
 
 **داکر:**
 
 ```bash
-docker compose up --build analytics
+docker compose up --build analytics_api
 ```
 
-داشبورد در `http://localhost:8001/dashboard` ارائه می‌شود (تا زمان ورود، به `/login` هدایت می‌شوید).
+روی volume تازه، PostgreSQL پایگاه داده `sarv_analytics` را با اسکریپت
+`docker/postgres/init/01-create-analytics-db.sql` می‌سازد. volumeهای موجود
+اسکریپت‌های init را اجرا نمی‌کنند؛ یک بار دستی بسازید:
+
+```bash
+docker compose exec postgres psql -U postgres -c 'CREATE DATABASE sarv_analytics;'
+```
 
 ---
 
-## پیکربندی و محیط
+## پیکربندی
 
-سرویس از `pydantic-settings` استفاده می‌کند (`config.py:4`):
+| متغیر | پیش‌فرض | توضیح |
+|---|---|---|
+| `DB_HOST` | `localhost` | میزبان PostgreSQL |
+| `DB_PORT` | `5432` | پورت PostgreSQL |
+| `DB_NAME` | `sarv` | پایگاه داده اصلی برای گزارش‌ها |
+| `DB_USERNAME` | `postgres` | کاربر مشترک دو پایگاه داده |
+| `DB_PASSWORD` | خالی | رمز پایگاه داده |
+| `ANALYTICS_DB_NAME` | `sarv_analytics` | پایگاه داده حساب‌های داشبورد |
+| `ANALYTICS_SECRET_KEY` | مقدار توسعه | کلید امضای JWT؛ حتماً تغییر دهید |
+| `ANALYTICS_TOKEN_TTL_MINUTES` | `720` | طول عمر توکن دسترسی (۱۲ ساعت) |
+| `ANALYTICS_CORS_ORIGINS` | `http://localhost:5173` | مبدأهای مجاز UI با کاما جدا می‌شوند |
+| `ANALYTICS_QUERY_TIMEOUT_MS` | `30000` | مهلت اجرای کوئری گزارش |
+| `CORE_DB_URL` | تنظیم‌نشده | URL کامل اختیاری برای پایگاه داده اصلی |
+| `ANALYTICS_DB_URL` | تنظیم‌نشده | URL کامل اختیاری برای پایگاه داده تحلیل |
 
-| متغیر | توضیح | مثال |
-|----------|-------------|---------|
-| `DB_URL` | رشته اتصال PostgreSQL (الزامی) | `postgresql://postgres:your-password@localhost:5432/sarv` |
-
-متغیر دیگری لازم نیست. تست‌ها خودشان `DB_URL` را با مقدار ساختگی پر می‌کنند چون استخر کاملاً جعلی است.
+موتور گزارش با `default_transaction_read_only=on` تراکنش باز می‌کند تا نوشتن
+تصادفی در `sarv` در سطح پایگاه داده شکست بخورد.
 
 ---
 
 ## احراز هویت
 
-داشبورد و همه نقاط پایانی API نیازمند ورود با تک‌حساب مدیر هستند. طبق طراحی، فرایند ثبت‌نام وجود ندارد — اعتبارنامه از محیط می‌آید:
+ثبت‌نام در این نسخه باز است. حساب‌ها مستقل از کاربران پلتفرم هستند و در جدول
+`dashboard_users` داخل `sarv_analytics` ذخیره می‌شوند.
 
-| متغیر | پیش‌فرض | توضیح |
-|----------|---------|-------------|
-| `ANALYTICS_USER` | `admin` | نام کاربری مدیر |
-| `ANALYTICS_PASSWORD` | `admin` | رمز عبور مدیر (مقایسه زمان‌ثابت) |
-| `ANALYTICS_SECRET_KEY` | `dev-only-change-me` | کلید HMAC برای امضای توکن‌های نشست |
-| `SESSION_TTL_SECONDS` (محیط: `session_ttl_seconds`) | `43200` | طول عمر نشست (۱۲ ساعت) |
+| متد | مسیر | توضیح |
+|---|---|---|
+| `POST` | `/api/auth/register` | ساخت حساب |
+| `POST` | `/api/auth/login` | دریافت JWT |
+| `GET` | `/api/auth/me` | حساب احراز هویت‌شده |
 
-فرایند: `GET /login` فرم ساده را نشان می‌دهد → `POST /login` کوکی HttpOnly به نام `sarv_admin` (توکن HMAC-SHA256 با کتابخانه استاندارد) را تنظیم کرده و به `/dashboard` هدایت می‌کند → `POST /logout` آن را پاک می‌کند. یک میان‌افزار همه‌چیز به‌جز `/health`، `/login`، `/logout` و `/static` را محافظت می‌کند: مرورگرها به `/login` هدایت می‌شوند و کلاینت‌های API پاسخ `401 {"detail": "Authentication required"}` می‌گیرند (جاوااسکریپت داشبورد هنگام انقضا به صفحه ورود هدایت می‌شود).
+بدنه ثبت‌نام و ورود:
 
-محافظت در برابر حمله جست‌وجوی فراگیر: شمارنده درون‌حافظه‌ای برای هر IP — ۵ تلاش ناموفق باعث قفل یک‌دقیقه‌ای می‌شود.
+```json
+{ "username": "admin", "password": "change-me-123" }
+```
 
-تا زمانی که اعتبارنامه یا کلید پیش‌فرض استفاده شود، سرویس هنگام شروع هشدار ثبت می‌کند. هر سه مقدار را در محیط واقعی تغییر دهید (به `.env.example` مراجعه کنید).
+- نام کاربری به حروف کوچک تبدیل می‌شود و باید ۳ تا ۵۰ کاراکتر از
+  `a-z`، `0-9`، `_`، `.` و `-` باشد.
+- رمز عبور با bcrypt هش می‌شود و حداکثر ۷۲ بایت است.
+- نام کاربری یکتاست؛ تکرار `409` برمی‌گرداند.
+- توکن‌ها JWT با الگوریتم HS256 و claimsهای `sub`، `username`، `iss`،
+  `iat` و `exp` هستند.
+- توکن در هدر `Authorization: Bearer <token>` ارسال می‌شود.
+- توکن گم‌شده، نامعتبر، منقضی، یا حساب غیرفعال `401` برمی‌گرداند.
+
+برای محیط واقعی، ثبت‌نام را محدود کنید یا فرایند تأیید مدیر اضافه کنید.
 
 ---
 
-## قراردادهای مشترک
+## قراردادهای گزارش‌ها
 
-- **بازه‌های زمانی** نیم‌باز `[start_time, end_time)` هستند؛ `start_time >= end_time` با خطای `422` رد می‌شود.
-- **بازه‌های زمانی (interval)** با رشته‌هایی مثل `15m`، `1h`، `1d`، `1w` بیان می‌شوند (حروف کوچک اجباری؛ `1M` برای جلوگیری از ابهام ماه/دقیقه رد می‌شود). ورودی خام هرگز در SQL قرار نمی‌گیرد — از طریق فهرست سفید به بازه معتبر Postgres تبدیل می‌شود.
-- **باکت‌ها از `start_time` تراز می‌شوند** (`date_bin(..., origin=start_time)`) و باکت‌های خالی با صفر پر می‌شوند (به‌جز `GET /users/active` که گروه‌های ساعتی تُنُک برمی‌گرداند).
-- **خطاهای اعتبارسنجی** (`ValueError`) با `or_422` (`api/_common.py`) به خطای HTTP `422` تبدیل می‌شوند.
-- **سقف باکت**: حداکثر `MAX_BUCKETS = 1000` باکت در هر درخواست، در غیر این صورت `422`.
-- **ساعت‌ها و منطقه زمانی**: تجمیع ساعت‌روز با `AT TIME ZONE 'UTC'` ثابت شده است؛ بقیه زمان‌ها همان‌طور که داده شده‌اند (ISO 8601) عبور می‌کنند.
-- **`limit`** در جدول‌های رتبه‌بندی پیش‌فرض ۱۰ و بازه مجاز ۱ تا ۱۰۰ است (خارج از بازه `422`).
+همه نقاط پایانی گزارش این پارامترها را می‌پذیرند:
+
+- `start_time` و `end_time` — ISO 8601 و اختیاری. بازه پیش‌فرض هفت روز اخیر
+  است.
+- `interval` — بازه زمانی مانند `15m`، `1h`، `1d` یا `1w`؛ پیش‌فرض `1h`.
+- بازه‌ها نیم‌باز `[start_time, end_time)` هستند.
+- `start_time >= end_time` خطای `422` برمی‌گرداند.
+- بیش از ۱۰۰۰ باکت خطای `422` برمی‌گرداند.
+- زمان‌های بدون منطقه زمانی UTC در نظر گرفته می‌شوند.
+- باکت‌ها با `date_bin` نسبت به `start_time` تراز و با صفر پر می‌شوند.
+- گزارش‌های ساعت‌روز بر اساس UTC هستند.
 
 ---
 
 ## مرجع API
 
-### `GET /users/active`
+### `GET /api/analytics/activity`
 
-کاربران فعال متمایز ساعتی در بازه (تُنُک — ساعت‌های بدون رویداد حذف می‌شوند، نه صفرگذاری).
+کاربران فعال در طول زمان، شاخص کاربران فعال و شلوغ‌ترین ساعت UTC.
 
-- **پارامترها:** `start_time`، `end_time`
-- **پاسخ `200`:** `[{"period_start": "...", "active_users": 12}, ...]`
-
-### `GET /usage/activity`
-
-کاربران فعال متمایز در هر باکت بازه زمانی، با صفرگذاری شکاف‌ها.
-
-- **پارامترها:** `start_time`، `end_time`، `interval` (الزامی، مثل `1h`)
-- **پاسخ `200`:**
 ```json
 {
-  "start_time": "...", "end_time": "...", "interval": "1h",
-  "buckets": [{"period_start": "...", "active_users": 12}, ...]
+  "start_time": "2026-11-19T00:00:00Z",
+  "end_time": "2026-11-26T00:00:00Z",
+  "interval": "1h",
+  "active_users": 412,
+  "busiest_hour": { "hour": 18, "event_count": 9120, "active_users": 208 },
+  "buckets": [
+    { "period_start": "2026-11-19T00:00:00Z", "active_users": 12, "event_count": 340 }
+  ]
 }
 ```
 
-### `GET /events/breakdown`
+`active_users` تعداد یکتا در کل بازه است. مقدار آخرین باکت برای شاخص
+«دوره جاری» در `buckets` موجود است.
 
-تعداد رویدادها به تفکیک نوع، با سری زمانی اختیاری در هر باکت (داده نمودار میله‌ای انباشته).
+### `GET /api/analytics/events`
 
-- **پارامترها:** `start_time`، `end_time`، `interval` (اختیاری)
-- هر ۱۳ نوع شناخته‌شده (`VIEW_POST`، `LIKE_POST`، `DISLIKE_POST`، `CREATE_COMMENT`، `REPOST_POST`، `FOLLOW_USER`، `UNFOLLOW_USER`، `VIEW_PROFILE`، `CREATE_POST`، `REQUEST_FEED`، `LOGIN`، `REGISTER`، `QUOTE_POST`) همیشه با صفرگذاری برمی‌گردند. این فهرست enum نوع رویداد را آینه می‌کند (`V1` به‌علاوه `REGISTER`/`QUOTE_POST` از `V7`) — هنگام افزودن نوع جدید در بک‌اند، `KNOWN_EVENT_TYPES` در `db/queries/event_breakdown.py` را به‌روز نگه دارید.
-- **پاسخ `200`:**
+تعداد کل رویدادها، تفکیک بر اساس نوع، روند و شش نوع برتر به‌همراه `OTHER`.
+
 ```json
 {
-  "start_time": "...", "end_time": "...", "interval": "1h",
-  "totals": [{"event_type": "LOGIN", "count": 1240}, ...],
-  "buckets": [{"period_start": "...", "counts": {"LOGIN": 41, ...}}, ...]
-}
-```
-(بدون `interval`، مقدار `buckets` برابر `null` است.)
-
-### `GET /users/engagement`
-
-کاربران کل، فعال، جدید و بازگشتی، با سری زمانی اختیاری در هر باکت.
-
-- **پارامترها:** `start_time`، `end_time`، `interval` (اختیاری)
-- تعریف‌ها: **جدید** = `users.created_at` در بازه (ثبت رویداد بهترین‌تلاش است، پس رویدادهای `REGISTER` ثبت‌نام‌ها را کمتر می‌شمارند)؛ **بازگشتی** = فعال در بازه و ساخته‌شده پیش از بازه (در هر باکت: پیش از شروع همان باکت)؛ **کل** = عکس لحظه‌ای `status='ACTIVE'` در `end_time` (در هر باکت: انباشته تا پایان باکت). کاربران فعال، کنشگران متمایز رویدادها هستند بدون توجه به وضعیت.
-- ثبت‌نام‌های جدید هر باکت حتی اگر در آن باکت فعالیتی نداشته باشند شمرده می‌شوند، پس در هر باکت لزوماً `new + returning` برابر `active` نیست.
-- **پاسخ `200`:**
-```json
-{
-  "start_time": "...", "end_time": "...", "interval": "1d",
-  "totals": {"total_users": 100, "active_users": 60, "new_users": 10, "returning_users": 50},
-  "buckets": [{"period_start": "...", "total_users": 95, "active_users": 30, "new_users": 5, "returning_users": 25}, ...]
+  "start_time": "...",
+  "end_time": "...",
+  "interval": "1h",
+  "total_events": 125000,
+  "by_type": [
+    { "event_type": "VIEW_POST", "count": 80000 },
+    { "event_type": "LIKE_POST", "count": 15000 }
+  ],
+  "top_types": [
+    { "event_type": "VIEW_POST", "count": 80000 },
+    { "event_type": "OTHER", "count": 500 }
+  ],
+  "buckets": [
+    { "period_start": "...", "counts": { "VIEW_POST": 120, "LIKE_POST": 30 } }
+  ]
 }
 ```
 
-### `GET /usage/peak-hours`
+همه انواع شناخته‌شده با صفر در `by_type` حاضرند؛ انواع ناشناخته‌ای که از
+پایگاه داده می‌آیند حفظ می‌شوند. `top_types` حداکثر شش نوع به‌همراه یک باکت
+`OTHER` دارد.
 
-تعداد رویدادها و کاربران فعال متمایز در هر ساعت از شبانه‌روز (UTC) روی بازه.
+### `GET /api/analytics/engagement`
 
-- **پارامترها:** `start_time`، `end_time`
-- هر ۲۴ ساعت با صفرگذاری برمی‌گردد؛ `peak_hour` ساعتی با بیشترین رویداد است (تساوی به نفع ساعت زودتر شکسته می‌شود).
-- **پاسخ `200`:**
+کاربران فعال، جدید و بازگشتی در طول زمان.
+
 ```json
 {
-  "start_time": "...", "end_time": "...", "timezone": "UTC",
-  "peak_hour": {"hour": 18, "event_count": 900, "active_users": 200},
-  "buckets": [{"hour": 0, "event_count": 12, "active_users": 5}, ...]
+  "start_time": "...",
+  "end_time": "...",
+  "interval": "1d",
+  "totals": { "active_users": 300, "new_users": 25, "returning_users": 275 },
+  "buckets": [
+    {
+      "period_start": "...",
+      "active_users": 120,
+      "new_users": 5,
+      "returning_users": 115
+    }
+  ]
 }
 ```
 
-### `GET /engagement/viewing-time`
+- فعال: کاربران یکتایی که رویداد دارند، بدون توجه به وضعیت حساب.
+- جدید: حساب‌های ساخته‌شده در بازه با `status = 'ACTIVE'`.
+- بازگشتی: حساب‌های فعالی که قبل از شروع باکت ساخته شده‌اند.
 
-میانگین زمان مشاهده پست از روی ردیف‌های dwell (رویداد `VIEW_POST` با `metadata.duration_ms`، نوشته‌شده توسط `POST /api/posts/{id}/dwell` — به [5-Backend.md](./5-Backend.md) مراجعه کنید)، با روند اختیاری و فیلتر منبع.
+### `GET /api/analytics/peak-hours`
 
-- **پارامترها:** `start_time`، `end_time`، `interval` (اختیاری)، `source` (اختیاری: `FEED` یا `DETAIL`، در غیر این صورت `422`)
-- مقادیر با عبارت منظم عددی و محدوده معتبر بک‌اند (`1..1800000` میلی‌ثانیه) نگهبانی می‌شوند؛ ردیف‌های بدون کلید `source` به‌جای حذف، زیر `"UNKNOWN"` گزارش می‌شوند. میانگین کلی هر باکت از جمع‌های هر منبع وزن‌دهی می‌شود، نه از میانگین‌گیریِ میانگین‌ها. بازه‌های خالی `average_duration_ms: null, samples: 0` برمی‌گردانند.
-- **پاسخ `200`:**
+توزیع رویدادها و کاربران فعال در ۲۴ ساعت UTC.
+
 ```json
 {
-  "start_time": "...", "end_time": "...", "interval": "1h",
-  "overall": {"average_duration_ms": 4500.0, "samples": 100},
-  "by_source": {"FEED": {"average_duration_ms": 5000.0, "samples": 60}, ...},
-  "buckets": [{"period_start": "...", "average_duration_ms": 4600.0, "samples": 20, "by_source": {...}}, ...]
+  "start_time": "...",
+  "end_time": "...",
+  "timezone": "UTC",
+  "peak_hour": { "hour": 18, "event_count": 9120, "active_users": 208 },
+  "buckets": [
+    { "hour": 0, "event_count": 100, "active_users": 12 }
+  ]
 }
 ```
 
-### `GET /users/most-active`
+هر ۲۴ ساعت با صفر پر می‌شوند. در حالت تساوی، ساعت کوچک‌تر انتخاب می‌شود.
 
-جدول پرکارترین کاربران بر اساس تعداد رویداد در بازه.
+### `GET /api/analytics/viewing-time`
 
-- **پارامترها:** `start_time`، `end_time`، `limit` (پیش‌فرض ۱۰، بازه ۱ تا ۱۰۰)
-- هر رویداد ثبت‌شده فعالیت محسوب می‌شود (ردیف‌های بازدید و dwell)؛ جوین با `users` کنشگران `NULL` (کاربران حذف‌شده) را کنار می‌گذارد.
-- **پاسخ `200`:**
+میانگین مدت مشاهده کلی، بر اساس منبع و در طول زمان. پارامتر اختیاری
+`source=FEED` یا `source=DETAIL`.
+
 ```json
 {
-  "start_time": "...", "end_time": "...", "limit": 10,
-  "users": [{"user_id": 7, "username": "feri", "display_name": "Feri", "event_count": 900}, ...]
+  "start_time": "...",
+  "end_time": "...",
+  "interval": "1h",
+  "overall": { "average_duration_ms": 4200.5, "samples": 3300 },
+  "by_source": {
+    "FEED": { "average_duration_ms": 4000.0, "samples": 2500 },
+    "DETAIL": { "average_duration_ms": 4800.0, "samples": 800 },
+    "UNKNOWN": { "average_duration_ms": null, "samples": 0 }
+  },
+  "buckets": [
+    {
+      "period_start": "...",
+      "average_duration_ms": 4100.0,
+      "samples": 120,
+      "by_source": {
+        "FEED": { "average_duration_ms": 3900.0, "samples": 90 },
+        "DETAIL": { "average_duration_ms": 4700.0, "samples": 30 },
+        "UNKNOWN": { "average_duration_ms": null, "samples": 0 }
+      }
+    }
+  ]
 }
 ```
 
-همه نقاط پایانی گزارش نیازمند نشست مدیر هستند (به بخش [احراز هویت](#احراز-هویت) مراجعه کنید)؛ مسیر `/health` برای بررسی سلامت باز می‌ماند.
+فقط رویدادهای `VIEW_POST` با `metadata.duration_ms` معتبر بین ۱ تا
+۱٬۸۰۰٬۰۰۰ میلی‌ثانیه نمونه محسوب می‌شوند. منبع خالی یا ناشناخته در
+`UNKNOWN` گروه‌بندی می‌شود. میانگین باکت‌ها بر اساس تعداد نمونه وزن‌دهی
+می‌شود.
+
+### `GET /api/analytics/most-active-users`
+
+کاربران بر اساس تعداد رویداد مرتب می‌شوند. `limit` پیش‌فرض ۱۰ و بازه مجاز
+۱ تا ۱۰۰ است.
+
+```json
+{
+  "start_time": "...",
+  "end_time": "...",
+  "limit": 100,
+  "users": [
+    { "user_id": 7, "username": "feri", "display_name": "Feri", "event_count": 900 }
+  ]
+}
+```
+
+### `GET /health`
+
+نقطه پایانی باز که هر دو پایگاه داده را بررسی می‌کند. در صورت در دسترس
+نبودن هر کدام `503` برمی‌گرداند.
 
 ---
 
-## تست و CI
+## مایگریشن‌ها
 
-یونیت‌تست استاندارد (بدون وابستگی به رانر تست)، با استخر کاملاً جعلی (`tests/fakes.py` که در هر فراخوانی یک یا چند مجموعه نتیجه آماده برمی‌گرداند):
+پایگاه داده تحلیل به‌صورت مستقل مایگریشن می‌شود:
 
 ```bash
-cd intelligence/analytics
-PYTHONPATH=.. uv run python -m unittest discover -s tests
+cd intelligence/analytics/analytics-api
+uv run alembic upgrade head
 ```
 
-گردش‌کار `.github/workflows/analytics.yml` همین دستور را روی هر push/PR که `intelligence/analytics/**` را لمس کند اجرا می‌کند (به‌علاوه `workflow_dispatch`)؛ نیازی به سرویس دیتابیس نیست.
+مایگریشن اولیه فقط جدول `dashboard_users` را می‌سازد. شمای `sarv` توسط
+بک‌اند مدیریت می‌شود و این سرویس هرگز آن را تغییر نمی‌دهد.
+
+---
+
+## تست
+
+تست‌ها از `unittest` استاندارد و یک نشست جعلی SQLAlchemy استفاده می‌کنند و
+به پایگاه داده نیاز ندارند:
+
+```bash
+cd intelligence/analytics/analytics-api
+uv run python -m unittest discover -s tests -v
+```
+
+پوشش تست‌ها:
+
+- ثبت‌نام، ورود، انقضای JWT، حساب غیرفعال
+- نیاز به احراز هویت در گزارش‌ها
+- اعتبارسنجی بازه، interval، source و limit
+- پر کردن باکت‌ها با صفر و توزیع ۲۴ ساعته
+- گروه‌بندی شش نوع برتر با `OTHER`
+- گروه‌بندی زمان مشاهده و میانگین وزن‌دهی‌شده
+- رتبه‌بندی پرکارترین کاربران
+
+`.github/workflows/analytics.yml` این مجموعه را روی تغییرات
+`intelligence/analytics/**` اجرا می‌کند.
 
 ---
 
 ## وضعیت پیاده‌سازی
 
-- **کوئری‌ها:** پیاده‌سازی‌شده (`usage_time`، `event_breakdown`، `engagement`، `peak_hours`، `viewing_time`، `rankings` + ‎`_common.py` مشترک)
-- **API:** پیاده‌سازی‌شده (۷ نقطه پایانی روی ۶ روتر + ‎`/users/active` ساعتی قدیمی)
-- **تست‌ها:** پیاده‌سازی‌شده (۶۸ مورد، استخر جعلی، CI روی push/PR)
-- **احراز هویت:** پیاده‌سازی‌شده (حساب مدیر محیطی، نشست‌های کوکی امضاشده، محدودسازی ورود، میان‌افزار محافظ)
-- **استقرار:** پیاده‌سازی‌شده (`Dockerfile`، ورودی کامپوز با بررسی سلامت، متغیرهای `.env.example`)
-- **باقی‌مانده:** جدول پست‌های پرتعامل (کنار گذاشته‌شده)، متریک‌های Prometheus
-
-به [5-Backend.md](./5-Backend.md) (ثبت رویداد، قراردادهای dwell) و [3-Architecture.md](./3-Architecture.md) نیز مراجعه کنید.
+- گزارش‌ها: فعالیت، رویدادها، تعامل، ساعات اوج، زمان مشاهده و پرکارترین
+  کاربران پیاده‌سازی شده‌اند.
+- احراز هویت: پیاده‌سازی شده (ثبت‌نام باز، توکن Bearer JWT).
+- مایگریشن‌ها: برای حساب‌های داشبورد پیاده‌سازی شده‌اند.
+- استقرار: Dockerfile و سرویس Compose پیاده‌سازی شده‌اند.
+- رابط کاربری: پروژه جداگانه `analytics-ui`؛ بخشی از این سرویس نیست.

@@ -1,247 +1,389 @@
 # Analytics Service
 
-This document describes the Analytics Service — an independent Python (FastAPI) service that aggregates `event_logs` and `users` data into statistical reports for administrators (UC-16).
+The Analytics Service is an independent FastAPI application under
+`intelligence/analytics/analytics-api`. It serves JSON reports for the
+analytics dashboard (UC-16). The React dashboard lives in the sibling
+`analytics-ui` project.
 
-It covers purpose, project structure, quickstart, configuration, shared query conventions, API reference, testing/CI, and implementation status. It reflects the **current state of the implementation**.
+The service has two database responsibilities:
+
+- **Reports:** read-only queries against the core application database
+  (`sarv`), specifically `event_logs` and `users`.
+- **Authentication:** dashboard accounts in the separate `sarv_analytics`
+  database.
+
+No platform data is copied into `sarv_analytics`; there is no ETL or
+duplication pipeline.
 
 ---
 
 ## Overview
 
-The Analytics Service does not manage users or store application data. It reads the shared PostgreSQL database and returns aggregated metrics over a requested time range. Unlike the Recommendation System, which sits on the critical path of feed requests, analytics runs offline and never affects user-facing latency.
+- Read-only on the core database, enforced at the SQLAlchemy connection level.
+- Separate PostgreSQL database for dashboard accounts.
+- Stateless JWT authentication; no server-side sessions.
+- Pure JSON API; no templates or static dashboard files.
+- Heavy range queries are bounded by `MAX_BUCKETS = 1000`.
+- Hour-of-day aggregation is pinned to UTC.
 
-Key properties:
+Dashboard coverage:
 
-- Offline — pure read aggregation over `event_logs` / `users` (no writes)
-- Stateless — can be horizontally scaled
-- Shared database — reads only; heavy interval queries are bounded by `MAX_BUCKETS`
-- Single admin account — env credentials, signed-cookie sessions (see [Authentication](#authentication)); no register flow by design
-
-Dashboard coverage (UC-16):
-
-| Dashboard item | Endpoint |
+| Dashboard section | Endpoint |
 |---|---|
-| Active users | `GET /users/active`, `GET /usage/activity`, active in `GET /users/engagement` |
-| Peak activity hours | `GET /usage/peak-hours` |
-| Engagement charts | `GET /users/engagement`, `GET /events/breakdown` |
-| Average feed viewing time | `GET /engagement/viewing-time` |
-| Most active users | `GET /users/most-active` |
+| Activity | `GET /api/analytics/activity` |
+| Event breakdown | `GET /api/analytics/events` |
+| User engagement | `GET /api/analytics/engagement` |
+| Peak hours | `GET /api/analytics/peak-hours` |
+| Viewing time | `GET /api/analytics/viewing-time` |
+| Most-active users | `GET /api/analytics/most-active-users` |
 
 ---
 
 ## Project structure
 
 ```
-intelligence/analytics/
-  main.py              # App setup only: lifespan + include_router × 6
-  api/                 # One router module per domain (routes + response models)
-    activity.py        # /users/active, /usage/activity
-    breakdown.py       # /events/breakdown
-    engagement.py      # /users/engagement
-    peak_hours.py      # /usage/peak-hours
-    viewing_time.py    # /engagement/viewing-time
-    rankings.py        # /users/most-active
-    _common.py         # or_422(): ValueError -> HTTP 422
-  db/
-    pool.py            # Shared AsyncConnectionPool (min 2, max 10)
-    queries/           # One module per domain + _common.py
-  tests/               # stdlib unittest + fakes.py (fake async pool)
+intelligence/analytics/analytics-api/
+  app/
+    main.py                 # app setup, CORS, routers, lifespan
+    config.py               # pydantic-settings
+    db.py                   # read-only core engine + analytics engine
+    models.py               # dashboard_users
+    security.py             # bcrypt and JWT
+    dependencies.py         # database sessions and current user
+    errors.py               # 422 report validation errors
+    routers/                # auth, health, and one router per dashboard section
+    reports/                # SQLAlchemy aggregate queries
+    schemas/                # Pydantic request/response models
+  alembic/                  # dashboard account migrations
+  tests/                    # stdlib unittest
 ```
-
-Shared query helpers live in `db/queries/_common.py`: `parse_interval`, `build_bucket_starts`, `gap_fill`, `MAX_BUCKETS = 1000`, `validate_range`, and `resolve_buckets` (range + interval + bucket-guard in one call). Pool connections are imported lazily inside query functions so pure helpers stay importable without database configuration.
 
 ---
 
 ## Quickstart
 
-**Local (without Docker):**
+**Local, without Docker:**
 
 ```bash
-cd intelligence/analytics
+cd intelligence/analytics/analytics-api
 uv sync
-export DB_URL=postgresql://postgres:your-password@localhost:5432/sarv
-PYTHONPATH=.. uv run uvicorn analytics.main:app --port 8001
-curl "http://localhost:8001/usage/activity?start_time=2026-01-01T00:00:00Z&end_time=2026-01-08T00:00:00Z&interval=1d"
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --port 8001
 ```
 
-Swagger UI is available at `http://localhost:8001/docs` (auto-generated by FastAPI, behind login).
+The root `.env` is loaded automatically when the API runs from this directory.
+At minimum it needs:
+
+```dotenv
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=sarv
+DB_USERNAME=postgres
+DB_PASSWORD=...
+ANALYTICS_DB_NAME=sarv_analytics
+ANALYTICS_SECRET_KEY=...
+```
+
+Swagger UI is available at `http://localhost:8001/docs`.
+
+Register the first dashboard account:
+
+```bash
+curl -X POST http://localhost:8001/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"change-me-123"}'
+```
+
+Log in and call a report:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8001/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"change-me-123"}' | jq -r .access_token)
+
+curl "http://localhost:8001/api/analytics/activity?interval=1h" \
+  -H "Authorization: Bearer $TOKEN"
+```
 
 **Docker:**
 
 ```bash
-docker compose up --build analytics
+docker compose up --build analytics_api
 ```
 
-The dashboard is served at `http://localhost:8001/dashboard` (redirects to `/login` until signed in).
+On a fresh Compose volume, PostgreSQL creates `sarv_analytics` through
+`docker/postgres/init/01-create-analytics-db.sql`. Existing volumes do not run
+init scripts; create it once manually:
+
+```bash
+docker compose exec postgres psql -U postgres -c 'CREATE DATABASE sarv_analytics;'
+```
 
 ---
 
-## Configuration & Environment
+## Configuration
 
-The service uses `pydantic-settings` (`config.py:4`):
+| Variable | Default | Description |
+|---|---|---|
+| `DB_HOST` | `localhost` | PostgreSQL host |
+| `DB_PORT` | `5432` | PostgreSQL port |
+| `DB_NAME` | `sarv` | Core application database used for reports |
+| `DB_USERNAME` | `postgres` | Database user shared by both databases |
+| `DB_PASSWORD` | empty | Database password |
+| `ANALYTICS_DB_NAME` | `sarv_analytics` | Database that stores dashboard accounts |
+| `ANALYTICS_SECRET_KEY` | dev default | JWT signing key; set a long random value |
+| `ANALYTICS_TOKEN_TTL_MINUTES` | `720` | Access token lifetime (12 hours) |
+| `ANALYTICS_CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed UI origins |
+| `ANALYTICS_QUERY_TIMEOUT_MS` | `30000` | Statement timeout for report queries |
+| `CORE_DB_URL` | unset | Optional full SQLAlchemy URL override |
+| `ANALYTICS_DB_URL` | unset | Optional full SQLAlchemy URL override |
 
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `DB_URL` | PostgreSQL connection string (required) | `postgresql://postgres:your-password@localhost:5432/sarv` |
-
-No additional env is required. Tests default `DB_URL` to a dummy value themselves since the pool is fully faked.
+The report engine opens transactions with `default_transaction_read_only=on`,
+so an accidental write to `sarv` fails at the database level.
 
 ---
 
 ## Authentication
 
-The dashboard and all API endpoints require sign-in as the single admin account. There is intentionally no register flow — credentials come from the environment:
+Registration is open in this version. Accounts are independent of platform
+users and are stored in `dashboard_users` inside `sarv_analytics`.
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `ANALYTICS_USER` | `admin` | Admin username |
-| `ANALYTICS_PASSWORD` | `admin` | Admin password (compared in constant time) |
-| `ANALYTICS_SECRET_KEY` | `dev-only-change-me` | HMAC key signing session tokens |
-| `SESSION_TTL_SECONDS` (env: `session_ttl_seconds`) | `43200` | Session lifetime (12h) |
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/auth/register` | Create an account |
+| `POST` | `/api/auth/login` | Obtain a JWT |
+| `GET` | `/api/auth/me` | Return the authenticated account |
 
-Flow: `GET /login` renders a plain form → `POST /login` sets an HttpOnly `sarv_admin` cookie (HMAC-SHA256 token, pure stdlib) and redirects to `/dashboard` → `POST /logout` clears it. A middleware guards everything except `/health`, `/login`, `/logout` and `/static`: browsers are redirected to `/login`, API clients receive `401 {"detail": "Authentication required"}` (the dashboard JS redirects there on expiry).
+Registration and login bodies:
 
-Brute-force protection: in-memory per-IP counter — 5 failed attempts trigger a 60s lockout.
+```json
+{ "username": "admin", "password": "change-me-123" }
+```
 
-The service logs a warning at startup while default credentials or the dev secret are in use. Override all three in production (see `.env.example`).
+- Usernames are normalized to lowercase and must be 3-50 characters from
+  `a-z`, `0-9`, `_`, `.`, and `-`.
+- Passwords are bcrypt-hashed and limited to 72 bytes.
+- Usernames are unique; duplicates return `409`.
+- Tokens are HS256 JWTs with `sub`, `username`, `iss`, `iat`, and `exp`.
+- Send tokens as `Authorization: Bearer <token>`.
+- Missing, invalid, expired, or inactive-account tokens return `401`.
+
+For production, restrict registration or add an admin approval flow.
 
 ---
 
-## Shared conventions
+## Report conventions
 
-- **Time ranges** are half-open `[start_time, end_time)`; `start_time >= end_time` is rejected with `422`.
-- **Intervals** use duration strings `15m`, `1h`, `1d`, `1w` (strict lowercase; `1M` is rejected to avoid month/minute ambiguity). Raw input is never interpolated into SQL — it maps through a whitelist to a Postgres interval literal.
-- **Buckets align to `start_time`** (`date_bin(..., origin=start_time)`), and empty buckets are **zero-filled** (except `GET /users/active`, which returns sparse hourly groups).
-- **Validation errors** (`ValueError`) map to HTTP `422` via `or_422` (`api/_common.py`).
-- **Bucket guard**: at most `MAX_BUCKETS = 1000` buckets per request, else `422`.
-- **Hours and timezones**: hour-of-day aggregation is pinned to UTC (`AT TIME ZONE 'UTC'`); all other timestamps pass through as given (ISO 8601).
-- **`limit`** on leaderboards defaults to 10, valid range 1–100 (`422` outside).
+All report endpoints accept:
 
----
-
-## API Reference
-
-### `GET /users/active`
-
-Hourly distinct active users in range (sparse — hours without events are omitted, not zero-filled).
-
-- **Params:** `start_time`, `end_time`
-- **Response `200`:** `[{"period_start": "...", "active_users": 12}, ...]`
-
-### `GET /usage/activity`
-
-Distinct active users per interval bucket, gap-filled with zeros.
-
-- **Params:** `start_time`, `end_time`, `interval` (required, e.g. `1h`)
-- **Response `200`:**
-```json
-{
-  "start_time": "...", "end_time": "...", "interval": "1h",
-  "buckets": [{"period_start": "...", "active_users": 12}, ...]
-}
-```
-
-### `GET /events/breakdown`
-
-Event counts per type, with optional per-interval series (stacked-bar data).
-
-- **Params:** `start_time`, `end_time`, `interval` (optional)
-- All 13 known types (`VIEW_POST`, `LIKE_POST`, `DISLIKE_POST`, `CREATE_COMMENT`, `REPOST_POST`, `FOLLOW_USER`, `UNFOLLOW_USER`, `VIEW_PROFILE`, `CREATE_POST`, `REQUEST_FEED`, `LOGIN`, `REGISTER`, `QUOTE_POST`) are always present, zero-filled. The list mirrors the `event_type` enum (`V1` plus `REGISTER`/`QUOTE_POST` from `V7`) — keep `KNOWN_EVENT_TYPES` (`db/queries/event_breakdown.py`) in sync when the backend adds types.
-- **Response `200`:**
-```json
-{
-  "start_time": "...", "end_time": "...", "interval": "1h",
-  "totals": [{"event_type": "LOGIN", "count": 1240}, ...],
-  "buckets": [{"period_start": "...", "counts": {"LOGIN": 41, ...}}, ...]
-}
-```
-(`buckets` is `null` when `interval` is omitted.)
-
-### `GET /users/engagement`
-
-Total, active, new, and returning users, with optional per-interval series.
-
-- **Params:** `start_time`, `end_time`, `interval` (optional)
-- Definitions: **new** = `users.created_at` in range (event logging is best-effort, so `REGISTER` events would undercount signups); **returning** = active in range and created before the range (per bucket: before that bucket's start); **total** = `status='ACTIVE'` snapshot as of `end_time` (per bucket: cumulative as of bucket end). Active users are distinct event actors regardless of status.
-- New signups count even if inactive in their bucket, so per bucket `new + returning` does not necessarily equal `active`.
-- **Response `200`:**
-```json
-{
-  "start_time": "...", "end_time": "...", "interval": "1d",
-  "totals": {"total_users": 100, "active_users": 60, "new_users": 10, "returning_users": 50},
-  "buckets": [{"period_start": "...", "total_users": 95, "active_users": 30, "new_users": 5, "returning_users": 25}, ...]
-}
-```
-
-### `GET /usage/peak-hours`
-
-Event counts and distinct active users per hour-of-day (UTC) over the range.
-
-- **Params:** `start_time`, `end_time`
-- All 24 hours returned zero-filled; `peak_hour` is the hour with most events (ties toward the earlier hour).
-- **Response `200`:**
-```json
-{
-  "start_time": "...", "end_time": "...", "timezone": "UTC",
-  "peak_hour": {"hour": 18, "event_count": 900, "active_users": 200},
-  "buckets": [{"hour": 0, "event_count": 12, "active_users": 5}, ...]
-}
-```
-
-### `GET /engagement/viewing-time`
-
-Average post viewing time from dwell rows (`VIEW_POST` with `metadata.duration_ms`, written by `POST /api/posts/{id}/dwell` — see [5-Backend.md](./5-Backend.md)), with optional trend and source filter.
-
-- **Params:** `start_time`, `end_time`, `interval` (optional), `source` (optional: `FEED` or `DETAIL`, else `422`)
-- Values guarded by a numeric regex and clamped to the backend's valid range (`1..1800000` ms); rows without a `source` key report under `"UNKNOWN"` instead of being dropped. Bucket overall averages are weighted from per-source sums, never averaged from averages. Empty scopes yield `average_duration_ms: null, samples: 0`.
-- **Response `200`:**
-```json
-{
-  "start_time": "...", "end_time": "...", "interval": "1h",
-  "overall": {"average_duration_ms": 4500.0, "samples": 100},
-  "by_source": {"FEED": {"average_duration_ms": 5000.0, "samples": 60}, ...},
-  "buckets": [{"period_start": "...", "average_duration_ms": 4600.0, "samples": 20, "by_source": {...}}, ...]
-}
-```
-
-### `GET /users/most-active`
-
-Leaderboard of users by event count in range.
-
-- **Params:** `start_time`, `end_time`, `limit` (default 10, 1–100)
-- Every logged event counts (impression and dwell rows alike); the `users` join drops `NULL` actors from deleted accounts.
-- **Response `200`:**
-```json
-{
-  "start_time": "...", "end_time": "...", "limit": 10,
-  "users": [{"user_id": 7, "username": "feri", "display_name": "Feri", "event_count": 900}, ...]
-}
-```
-
-All report endpoints require the admin session (see [Authentication](#authentication)); `/health` stays open for load-balancer and compose probes.
+- `start_time` and `end_time` — ISO 8601, optional. The default range is the
+  last seven days.
+- `interval` — optional duration such as `15m`, `1h`, `1d`, or `1w`; default
+  `1h`.
+- Ranges are half-open `[start_time, end_time)`.
+- `start_time >= end_time` returns `422`.
+- More than 1000 buckets returns `422`.
+- Naive timestamps are treated as UTC.
+- Buckets align to `start_time` through `date_bin` and are zero-filled.
+- Hour-of-day reporting uses UTC.
 
 ---
 
-## Testing & CI
+## API reference
 
-Stdlib `unittest` (no test runner dependency), pool fully faked (`tests/fakes.py` serves single or queued result sets per fetch):
+### `GET /api/analytics/activity`
+
+Active users over time, the active-user KPI, and the busiest UTC hour.
+
+```json
+{
+  "start_time": "2026-11-19T00:00:00Z",
+  "end_time": "2026-11-26T00:00:00Z",
+  "interval": "1h",
+  "active_users": 412,
+  "busiest_hour": { "hour": 18, "event_count": 9120, "active_users": 208 },
+  "buckets": [
+    { "period_start": "2026-11-19T00:00:00Z", "active_users": 12, "event_count": 340 }
+  ]
+}
+```
+
+`active_users` is the distinct count over the whole range. The last bucket's
+value is available in `buckets` for a "current period" KPI.
+
+### `GET /api/analytics/events`
+
+Total events, event counts by type, the trend, and the top six types plus
+`OTHER`.
+
+```json
+{
+  "start_time": "...",
+  "end_time": "...",
+  "interval": "1h",
+  "total_events": 125000,
+  "by_type": [
+    { "event_type": "VIEW_POST", "count": 80000 },
+    { "event_type": "LIKE_POST", "count": 15000 }
+  ],
+  "top_types": [
+    { "event_type": "VIEW_POST", "count": 80000 },
+    { "event_type": "OTHER", "count": 500 }
+  ],
+  "buckets": [
+    { "period_start": "...", "counts": { "VIEW_POST": 120, "LIKE_POST": 30 } }
+  ]
+}
+```
+
+All known event types are zero-filled in `by_type`; unknown types coming from
+the database are preserved. `top_types` contains at most six event types plus
+an `OTHER` bucket.
+
+### `GET /api/analytics/engagement`
+
+Active, new, and returning users over time.
+
+```json
+{
+  "start_time": "...",
+  "end_time": "...",
+  "interval": "1d",
+  "totals": { "active_users": 300, "new_users": 25, "returning_users": 275 },
+  "buckets": [
+    {
+      "period_start": "...",
+      "active_users": 120,
+      "new_users": 5,
+      "returning_users": 115
+    }
+  ]
+}
+```
+
+- Active: distinct event actors, regardless of account status.
+- New: accounts created in the range with `status = 'ACTIVE'`.
+- Returning: active accounts created before the bucket start.
+
+### `GET /api/analytics/peak-hours`
+
+Event and active-user distribution over the 24 UTC hours.
+
+```json
+{
+  "start_time": "...",
+  "end_time": "...",
+  "timezone": "UTC",
+  "peak_hour": { "hour": 18, "event_count": 9120, "active_users": 208 },
+  "buckets": [
+    { "hour": 0, "event_count": 100, "active_users": 12 }
+  ]
+}
+```
+
+All 24 hours are returned zero-filled. Ties break toward the earlier hour.
+
+### `GET /api/analytics/viewing-time`
+
+Average viewing duration overall, by source, and over time. Optional
+`source=FEED` or `source=DETAIL`.
+
+```json
+{
+  "start_time": "...",
+  "end_time": "...",
+  "interval": "1h",
+  "overall": { "average_duration_ms": 4200.5, "samples": 3300 },
+  "by_source": {
+    "FEED": { "average_duration_ms": 4000.0, "samples": 2500 },
+    "DETAIL": { "average_duration_ms": 4800.0, "samples": 800 },
+    "UNKNOWN": { "average_duration_ms": null, "samples": 0 }
+  },
+  "buckets": [
+    {
+      "period_start": "...",
+      "average_duration_ms": 4100.0,
+      "samples": 120,
+      "by_source": {
+        "FEED": { "average_duration_ms": 3900.0, "samples": 90 },
+        "DETAIL": { "average_duration_ms": 4700.0, "samples": 30 },
+        "UNKNOWN": { "average_duration_ms": null, "samples": 0 }
+      }
+    }
+  ]
+}
+```
+
+Only `VIEW_POST` events with a valid `metadata.duration_ms` between 1 and
+1,800,000 ms are samples. Missing or unknown sources are grouped under
+`UNKNOWN`. Bucket averages are weighted by sample count.
+
+### `GET /api/analytics/most-active-users`
+
+Users ranked by event count. `limit` defaults to 10 and accepts 1-100.
+
+```json
+{
+  "start_time": "...",
+  "end_time": "...",
+  "limit": 100,
+  "users": [
+    { "user_id": 7, "username": "feri", "display_name": "Feri", "event_count": 900 }
+  ]
+}
+```
+
+### `GET /health`
+
+Open endpoint that probes both databases. Returns `503` if either is
+unavailable.
+
+---
+
+## Migrations
+
+The analytics database is migrated independently:
 
 ```bash
-cd intelligence/analytics
-PYTHONPATH=.. uv run python -m unittest discover -s tests
+cd intelligence/analytics/analytics-api
+uv run alembic upgrade head
 ```
 
-`.github/workflows/analytics.yml` runs the same command on every push/PR touching `intelligence/analytics/**` (plus `workflow_dispatch`); no database service is needed.
+The initial migration creates only `dashboard_users`. The core `sarv` schema
+is managed by the backend and is never modified by this service.
 
 ---
 
-## Implementation Status
+## Testing
 
-- **Queries:** Implemented (`usage_time`, `event_breakdown`, `engagement`, `peak_hours`, `viewing_time`, `rankings` + shared `_common.py`)
-- **API:** Implemented (7 endpoints across 6 routers + legacy hourly `/users/active`)
-- **Tests:** Implemented (68 cases, fake pool, CI on push/PR)
-- **Auth:** Implemented (env admin account, signed-cookie sessions, login throttling, middleware guard)
-- **Deployment:** Implemented (`Dockerfile`, compose entry with healthcheck, `.env.example` vars)
-- **Outstanding:** top-posts-by-engagement leaderboard (descoped), Prometheus metrics
+Tests use the standard library `unittest` and a fake SQLAlchemy session, so no
+database is required:
 
-See also [5-Backend.md](./5-Backend.md) (event logging, dwell conventions) and [3-Architecture.md](./3-Architecture.md).
+```bash
+cd intelligence/analytics/analytics-api
+uv run python -m unittest discover -s tests -v
+```
+
+Coverage includes:
+
+- registration, login, JWT expiry, inactive accounts
+- report authentication requirements
+- range, interval, source, and limit validation
+- zero-filled buckets and 24-hour distributions
+- top-six event grouping with `OTHER`
+- viewing-time source grouping and weighted averages
+- leaderboard ranking
+
+`.github/workflows/analytics.yml` runs the suite on changes under
+`intelligence/analytics/**`.
+
+---
+
+## Implementation status
+
+- Reports: implemented for activity, events, engagement, peak hours, viewing
+  time, and most-active users.
+- Authentication: implemented (open registration, JWT bearer tokens).
+- Migrations: implemented for dashboard accounts.
+- Deployment: Dockerfile and Compose service implemented.
+- UI: separate `analytics-ui` project; not part of this service.
