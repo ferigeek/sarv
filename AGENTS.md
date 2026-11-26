@@ -15,7 +15,7 @@ There are four main services:
 - Core Backend: Handles the core business logic, and manages data, posts, users, and authentication. This is the service that communicates with the clients, created with Spring Boot and Java.
 - Recommendation: Generates the feed and recommends posts to the users. Created using FastAPI and Python.
 - Analytics: Gives reports of the usage of the platform, like number of active users, hot topics, influential people, peak usage, ... . Planned to build in Python.
-- Frontend: The web client for the platform, created with Vue 3, TypeScript, and Vite. The design of the frontend for the agent is written at `/frontend/Design.md`.
+- Frontend: The web client for the platform, created with Vue 3, TypeScript, and Vite.
 
 ## Other components
 - PostgreSQL: Main database of the system.
@@ -34,8 +34,6 @@ docs/    Docs in `.md` files and mkdocs to serve them
 ```
 
 Schema of the database can be found at `backend/src/main/resources/db/migration/`
-
-Design of the frontend can be found at `frontend/Design.md`.
 
 # Rules
 
