@@ -19,7 +19,10 @@ jobs:
     name: Analytics tests
     runs-on: ubuntu-latest
     env:
-      PYTHONPATH: ${{ github.workspace }}/intelligence
+      PYTHONPATH: ${{ github.workspace }}/intelligence/analytics/analytics-api
+      DB_PASSWORD: test
+      ANALYTICS_SECRET_KEY: test-secret
+      ANALYTICS_DB_NAME: sarv_analytics
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -30,9 +33,9 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        working-directory: intelligence/analytics
+        working-directory: intelligence/analytics/analytics-api
         run: uv sync --locked
 
       - name: Run analytics tests
-        working-directory: intelligence/analytics
-        run: uv run --frozen python -m unittest discover -s tests
+        working-directory: intelligence/analytics/analytics-api
+        run: uv run --frozen python -m unittest discover -s tests -v

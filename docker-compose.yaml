@@ -43,6 +43,34 @@ services:
     restart: unless-stopped
 
 
+  analytics_api:
+    build:
+      context: ./intelligence/analytics/analytics-api
+      dockerfile: Dockerfile
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      ANALYTICS_DB_NAME: ${ANALYTICS_DB_NAME:-sarv_analytics}
+      ANALYTICS_SECRET_KEY: ${ANALYTICS_SECRET_KEY}
+      ANALYTICS_TOKEN_TTL_MINUTES: ${ANALYTICS_TOKEN_TTL_MINUTES:-720}
+      ANALYTICS_CORS_ORIGINS: ${ANALYTICS_CORS_ORIGINS:-http://localhost:5173}
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request, sys; urllib.request.urlopen('http://localhost:8001/health', timeout=2).read() or sys.exit(1)\""]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+
   recommendation:
     build:
       context: ./intelligence/recommendation
@@ -75,6 +103,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
       - "5432:5432"
     healthcheck:
