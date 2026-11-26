@@ -261,6 +261,13 @@ body {
   font-size: 12px;
 }
 
+.viewing-filter {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .page-title {
   align-items: flex-start;
   display: flex;
@@ -478,6 +485,10 @@ body {
 
   .page-title-extra {
     width: 100%;
+  }
+
+  .viewing-filter {
+    align-items: flex-start;
   }
 
   .range-controls.vertical .ant-picker,

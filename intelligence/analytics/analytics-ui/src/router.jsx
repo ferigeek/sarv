@@ -6,7 +6,14 @@ import { DashboardLayout } from './components/DashboardLayout'
 import { LazyPage } from './components/LazyPage'
 import { FilterProvider } from './filters/FilterProvider'
 import LoginPage from './pages/LoginPage'
-import { ActivityPage, EngagementPage, EventsPage, OverviewPage } from './pages/lazyPages'
+import {
+  ActivityPage,
+  EngagementPage,
+  EventsPage,
+  OverviewPage,
+  PeakHoursPage,
+  ViewingTimePage,
+} from './pages/lazyPages'
 import NotFoundPage from './pages/NotFoundPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterPage from './pages/RegisterPage'
@@ -73,19 +80,17 @@ export const router = createBrowserRouter([
       {
         path: 'peak-hours',
         element: (
-          <PlaceholderPage
-            description="The hourly distribution of events and active users in UTC."
-            title="Peak hours"
-          />
+          <LazyPage>
+            <PeakHoursPage />
+          </LazyPage>
         ),
       },
       {
         path: 'viewing-time',
         element: (
-          <PlaceholderPage
-            description="Average post viewing duration, samples, and source split."
-            title="Viewing time"
-          />
+          <LazyPage>
+            <ViewingTimePage />
+          </LazyPage>
         ),
       },
       {
