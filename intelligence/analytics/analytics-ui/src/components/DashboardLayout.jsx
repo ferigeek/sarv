@@ -3,6 +3,7 @@ import {
   ClockCircleOutlined,
   DashboardOutlined,
   EyeOutlined,
+  FilterOutlined,
   LineChartOutlined,
   LogoutOutlined,
   MenuOutlined,
@@ -20,6 +21,7 @@ import {
   Menu,
   Space,
   Tag,
+  Tooltip,
   Typography,
   theme as antdTheme,
 } from 'antd'
@@ -27,6 +29,7 @@ import { useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/useAuth'
+import { RangeControls } from './RangeControls'
 import { ThemeSwitcher } from './ThemeSwitcher'
 
 const { Header, Sider, Content } = Layout
@@ -115,6 +118,7 @@ export function DashboardLayout() {
   const navigate = useNavigate()
   const { user, logout } = useAuth()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const isDesktop = screens.lg
   const selectedKey = selectedKeyFor(location.pathname)
 
@@ -187,6 +191,17 @@ export function DashboardLayout() {
           </Space>
 
           <Space size={12} className="app-header-actions">
+            {isDesktop ? (
+              <RangeControls />
+            ) : (
+              <Tooltip title="Report filters">
+                <Button
+                  aria-label="Open report filters"
+                  icon={<FilterOutlined />}
+                  onClick={() => setFiltersOpen(true)}
+                />
+              </Tooltip>
+            )}
             <Tag className="utc-tag">UTC</Tag>
             <ThemeSwitcher />
             <Dropdown menu={userMenu} placement="bottomRight" trigger={['click']}>
@@ -224,6 +239,18 @@ export function DashboardLayout() {
             onLogout={handleLogout}
             onNavigate={handleNavigate}
           />
+        </Drawer>
+      ) : null}
+
+      {!isDesktop ? (
+        <Drawer
+          title="Report filters"
+          placement="right"
+          open={filtersOpen}
+          width={320}
+          onClose={() => setFiltersOpen(false)}
+        >
+          <RangeControls vertical />
         </Drawer>
       ) : null}
     </Layout>

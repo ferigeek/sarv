@@ -87,6 +87,43 @@ body {
   flex-shrink: 0;
 }
 
+.range-controls {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.range-controls.vertical {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.range-controls.vertical .filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.range-preset-select {
+  min-width: 142px;
+}
+
+.range-interval-select {
+  min-width: 116px;
+}
+
+.range-picker {
+  min-width: 300px;
+}
+
 .utc-tag {
   margin-inline-end: 0;
 }
@@ -294,6 +331,20 @@ body {
   min-height: 100vh;
 }
 
+@media (max-width: 1200px) {
+  .range-preset-select {
+    min-width: 120px;
+  }
+
+  .range-interval-select {
+    min-width: 100px;
+  }
+
+  .range-picker {
+    min-width: 250px;
+  }
+}
+
 @media (max-width: 768px) {
   .app-header {
     padding: 0 12px;
@@ -316,6 +367,11 @@ body {
   }
 
   .page-title-extra {
+    width: 100%;
+  }
+
+  .range-controls.vertical .ant-picker,
+  .range-controls.vertical .ant-select {
     width: 100%;
   }
 }

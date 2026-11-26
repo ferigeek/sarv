@@ -3,6 +3,7 @@ import { createBrowserRouter } from 'react-router'
 import { GuestRoute } from './auth/GuestRoute'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { DashboardLayout } from './components/DashboardLayout'
+import { FilterProvider } from './filters/FilterProvider'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PlaceholderPage from './pages/PlaceholderPage'
@@ -29,7 +30,9 @@ export const router = createBrowserRouter([
     path: '/',
     element: (
       <ProtectedRoute>
-        <DashboardLayout />
+        <FilterProvider>
+          <DashboardLayout />
+        </FilterProvider>
       </ProtectedRoute>
     ),
     children: [
