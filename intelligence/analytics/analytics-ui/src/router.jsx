@@ -6,7 +6,7 @@ import { DashboardLayout } from './components/DashboardLayout'
 import { LazyPage } from './components/LazyPage'
 import { FilterProvider } from './filters/FilterProvider'
 import LoginPage from './pages/LoginPage'
-import { ActivityPage, OverviewPage } from './pages/lazyPages'
+import { ActivityPage, EngagementPage, EventsPage, OverviewPage } from './pages/lazyPages'
 import NotFoundPage from './pages/NotFoundPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import RegisterPage from './pages/RegisterPage'
@@ -57,19 +57,17 @@ export const router = createBrowserRouter([
       {
         path: 'events',
         element: (
-          <PlaceholderPage
-            description="Event totals, type breakdown, trends, and the top six event types."
-            title="Event breakdown"
-          />
+          <LazyPage>
+            <EventsPage />
+          </LazyPage>
         ),
       },
       {
         path: 'engagement',
         element: (
-          <PlaceholderPage
-            description="Active, new, and returning users over time."
-            title="User engagement"
-          />
+          <LazyPage>
+            <EngagementPage />
+          </LazyPage>
         ),
       },
       {
