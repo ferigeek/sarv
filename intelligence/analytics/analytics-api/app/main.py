@@ -1,0 +1,43 @@
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import DEFAULT_SECRET, settings
+from app.db import analytics_engine, core_engine
+from app.errors import register_exception_handlers
+from app.routers import health
+
+log = logging.getLogger("analytics")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if settings.analytics_secret_key == DEFAULT_SECRET:
+        log.warning(
+            "ANALYTICS_SECRET_KEY is using the development default. "
+            "Set a long random value before deploying."
+        )
+    yield
+    core_engine.dispose()
+    analytics_engine.dispose()
+
+
+app = FastAPI(
+    title="Sarv Analytics API",
+    version="0.1.0",
+    description="Read-only analytics reports for the Sarv platform dashboard.",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+register_exception_handlers(app)
+
+app.include_router(health.router)

@@ -1,0 +1,64 @@
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+
+DEFAULT_SECRET = "dev-only-change-me"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(REPO_ROOT / ".env", Path(".env")),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    db_host: str = "localhost"
+    db_port: int = 5432
+    db_name: str = "sarv"
+    db_username: str = "postgres"
+    db_password: str = ""
+
+    analytics_db_name: str = "sarv_analytics"
+    analytics_secret_key: str = DEFAULT_SECRET
+    analytics_token_ttl_minutes: int = 720
+    analytics_cors_origins: str = "http://localhost:5173"
+    analytics_query_timeout_ms: int = 30_000
+
+    core_db_url: str | None = None
+    analytics_db_url: str | None = None
+
+    @property
+    def core_engine_url(self) -> str | URL:
+        if self.core_db_url:
+            return self.core_db_url
+        return self._database_url(self.db_name)
+
+    @property
+    def analytics_engine_url(self) -> str | URL:
+        if self.analytics_db_url:
+            return self.analytics_db_url
+        return self._database_url(self.analytics_db_name)
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [
+            origin.strip()
+            for origin in self.analytics_cors_origins.split(",")
+            if origin.strip()
+        ]
+
+    def _database_url(self, database: str) -> URL:
+        return URL.create(
+            "postgresql+psycopg",
+            username=self.db_username,
+            password=self.db_password,
+            host=self.db_host,
+            port=self.db_port,
+            database=database,
+        )
+
+
+settings = Settings()
