@@ -5,12 +5,14 @@ The Analytics Service is an independent FastAPI application under
 analytics dashboard (UC-16). The React dashboard lives in the sibling
 `analytics-ui` project.
 
-The service has two database responsibilities:
+The service has two database responsibilities and a cache:
 
 - **Reports:** read-only queries against the core application database
-  (`sarv`), specifically `event_logs` and `users`.
+  (`sarv`), specifically `event_logs`, `users`, and `posts`.
 - **Authentication:** dashboard accounts in the separate `sarv_analytics`
   database.
+- **Caching:** short-lived report responses in Redis; the core application
+  data remains authoritative and is never copied into Redis permanently.
 
 No platform data is copied into `sarv_analytics`; there is no ETL or
 duplication pipeline.
@@ -25,6 +27,8 @@ duplication pipeline.
 - Pure JSON API; no templates or static dashboard files.
 - Heavy range queries are bounded by `MAX_BUCKETS = 1000`.
 - Hour-of-day aggregation is pinned to UTC.
+- TF-IDF topic reports are cached in Redis with a configurable TTL and fail
+  open when Redis is unavailable.
 
 Dashboard coverage:
 
@@ -32,6 +36,7 @@ Dashboard coverage:
 |---|---|
 | Activity | `GET /api/analytics/activity` |
 | Event breakdown | `GET /api/analytics/events` |
+| Post topics | `GET /api/analytics/topics` |
 | User engagement | `GET /api/analytics/engagement` |
 | Peak hours | `GET /api/analytics/peak-hours` |
 | Viewing time | `GET /api/analytics/viewing-time` |
@@ -47,6 +52,7 @@ intelligence/analytics/analytics-api/
     main.py                 # app setup, CORS, routers, lifespan
     config.py               # pydantic-settings
     db.py                   # read-only core engine + analytics engine
+    cache.py                # Redis JSON cache with fail-open behavior
     models.py               # dashboard_users
     security.py             # bcrypt and JWT
     dependencies.py         # database sessions and current user
@@ -82,6 +88,7 @@ DB_USERNAME=postgres
 DB_PASSWORD=...
 ANALYTICS_DB_NAME=sarv_analytics
 ANALYTICS_SECRET_KEY=...
+REDIS_URL=redis://localhost:6379/0
 ```
 
 Swagger UI is available at `http://localhost:8001/docs`.
@@ -135,13 +142,15 @@ Features:
 - **Light, dark, and system themes.** The default follows the operating
   system; an explicit choice is persisted and a bootstrap script prevents a
   light-to-dark flash on first paint.
-- **Routes** for overview, activity, event breakdown, engagement, peak hours,
-  viewing time, and most-active users.
+- **Routes** for overview, activity, event breakdown, post topics, engagement,
+  peak hours, viewing time, and most-active users.
 - **Shared report filters** in the header: 24-hour, 7-day, 30-day, and custom
   ranges, an interval selector, and manual refresh. Filters live in the URL
   and validate the API's 1000-bucket limit.
 - **JWT authentication** with login and registration screens, persisted
   tokens, and automatic sign-out on token expiry.
+- **Post topic analysis** with aggregate TF-IDF scores, document frequencies,
+  and a deterministic summary of the leading terms.
 - Independent loading, empty, and error states per report with retry.
 
 Local development:
@@ -195,6 +204,8 @@ and API are same-origin behind nginx, so no proxy port is involved.
 | `ANALYTICS_TOKEN_TTL_MINUTES` | `720` | Access token lifetime (12 hours) |
 | `ANALYTICS_CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed UI origins |
 | `ANALYTICS_QUERY_TIMEOUT_MS` | `30000` | Statement timeout for report queries |
+| `REDIS_URL` | `redis://localhost:6379/0` | Redis database used for report caching |
+| `ANALYTICS_TOPICS_CACHE_TTL_SECONDS` | `300` | Lifetime of a cached post-topic report |
 | `CORE_DB_URL` | unset | Optional full SQLAlchemy URL override |
 | `ANALYTICS_DB_URL` | unset | Optional full SQLAlchemy URL override |
 
@@ -237,12 +248,12 @@ For production, restrict registration or add an admin approval flow.
 
 ## Report conventions
 
-All report endpoints accept:
+All time-bucketed report endpoints accept:
 
 - `start_time` and `end_time` — ISO 8601, optional. The default range is the
   last seven days.
 - `interval` — optional duration such as `15m`, `1h`, `1d`, or `1w`; default
-  `1h`.
+  `1h`. The post-topic report does not use intervals.
 - Ranges are half-open `[start_time, end_time)`.
 - `start_time >= end_time` returns `422`.
 - More than 1000 buckets returns `422`.
@@ -396,6 +407,42 @@ Users ranked by event count. `limit` defaults to 10 and accepts 1-100.
 }
 ```
 
+### `GET /api/analytics/topics`
+
+Important post terms ranked by aggregate TF-IDF over the selected range.
+`limit` defaults to 20 and accepts 1-50. This endpoint does not accept an
+`interval`.
+
+```json
+{
+  "start_time": "...",
+  "end_time": "...",
+  "limit": 20,
+  "post_count": 143,
+  "topics": [
+    {
+      "term": "python",
+      "score": 4.2813,
+      "document_frequency": 17
+    }
+  ],
+  "summary": "Dominant topics: python, redis."
+}
+```
+
+Each non-deleted post with non-empty content is one TF-IDF document. Text is
+lowercased, tokenized into Unicode words of at least two characters, and
+English stop words are removed. A term's `score` is the sum of its per-post
+TF-IDF values across the corpus. `document_frequency` is the number of posts
+containing the term. `post_count` includes posts whose text becomes empty after
+tokenization. Ties are sorted alphabetically.
+
+Responses carry an `X-Cache` header:
+
+- `HIT`: returned from Redis.
+- `MISS`: calculated and stored in Redis.
+- `BYPASS`: Redis was unavailable; the response was calculated without caching.
+
 ### `GET /health`
 
 Open endpoint that probes both databases. Returns `503` if either is
@@ -434,8 +481,10 @@ Coverage includes:
 - range, interval, source, and limit validation
 - zero-filled buckets and 24-hour distributions
 - top-six event grouping with `OTHER`
-- viewing-time source grouping and weighted averages
+- grouping viewing time by source and weighted averages
 - leaderboard ranking
+- TF-IDF ranking, document frequency, empty vocabularies, and limits
+- Redis hits, misses, bypass behavior, TTLs, and malformed cached responses
 
 `.github/workflows/analytics.yml` runs the suite on changes under
 `intelligence/analytics/**`.
@@ -448,6 +497,9 @@ Coverage includes:
   window is excluded, so a range with no events shows empty charts and zero
   KPIs.
 - All timestamps and hour-of-day reports are UTC, matching the API.
+- Post-topic reports are near-live: cached responses can be up to
+  `ANALYTICS_TOPICS_CACHE_TTL_SECONDS` old. Redis downtime never makes the
+  endpoint unavailable, and `/health` intentionally does not require Redis.
 - `vite preview` and opening `dist/index.html` directly do not proxy `/api`;
   use `npm run dev` for local development.
 
@@ -455,10 +507,12 @@ Coverage includes:
 
 ## Implementation status
 
-- Reports: implemented for activity, events, engagement, peak hours, viewing
-  time, and most-active users.
+- Reports: implemented for activity, events, post topics, engagement, peak
+  hours, viewing time, and most-active users.
+- Caching: Redis-backed topic reports with TTL and fail-open behavior.
 - Authentication: implemented (open registration, JWT bearer tokens).
 - Migrations: implemented for dashboard accounts.
 - Deployment: Dockerfile and Compose services implemented for both the API
   and the dashboard.
-- UI: implemented as the `analytics-ui` React dashboard.
+- UI: implemented as the `analytics-ui` React dashboard, including a
+  dedicated post-topics page and an overview topic chart.

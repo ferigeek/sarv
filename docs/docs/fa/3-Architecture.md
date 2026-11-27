@@ -150,6 +150,6 @@ Prometheus وظیفه جمع‌آوری و ذخیره این اطلاعات را
 | ثبت رویداد (`event_logs`) | پیاده‌سازی‌شده — ۱۳ نوع رویداد از جمله `REGISTER` و `QUOTE_POST`؛ `REQUEST_FEED` با `metadata {feed_type}`؛ گزارش dwell پست با `POST /api/posts/{id}/dwell` (رویداد `VIEW_POST` با `metadata {duration_ms, source}`) با گروه‌بندی `session_id` مختص هر زبانه (ایندکس V8) |
 | تولید فید (زمانی / هوشمند) | پیاده‌سازی‌شده — `GET /api/feed/chronological` و `GET /api/feed/recommended` با `Page<PostResponse>` و تخریب مهربانانه |
 | یکپارچه‌سازی بک‌اند با Recommendation | پیاده‌سازی‌شده — `RestClient` (`recommendation.base-url` / `RECOMMENDATION_URL`، تایم‌اوت ۱۵۰۰ میلی‌ثانیه)، `RecommendationClient` → `GET /feed?user_id=&page=&size=`، هیدراته از طریق `findAllByIdsFiltered`، بررسی سلامت `GET /health` |
-| زیرسیستم تحلیل داده (Analytics) | پیاده‌سازی‌شده — سرویس فقط‌خواندنی FastAPI و داشبورد React: فعالیت، تفکیک رویدادها، تعامل، ساعات اوج، زمان مشاهده، جدول پرکارترین‌ها (به [8-Analytics.md](./8-Analytics.md) مراجعه کنید) |
+| زیرسیستم تحلیل داده (Analytics) | پیاده‌سازی‌شده — سرویس فقط‌خواندنی FastAPI و داشبورد React: فعالیت، تفکیک رویدادها، موضوعات TF-IDF پست‌ها، تعامل، ساعات اوج، زمان مشاهده، جدول پرکارترین‌ها و گزارش موضوعات کش‌شده در Redis (به [8-Analytics.md](./8-Analytics.md) مراجعه کنید) |
 | مانیتورینگ (Prometheus / Grafana) | پیاده‌سازی‌شده — نقطه `prometheus` اکچوئیتور اسکرپ می‌شود؛ داشبوردها آماده‌اند |
-| Redis (کش و محدودسازی نرخ) | اعلام‌شده و در حال اجرا (اکسپورتر اسکرپ می‌شود)، بدون استفاده در کد برنامه |
+| Redis (کش و محدودسازی نرخ) | توسط API تحلیل داده برای کش کوتاه‌مدت گزارش موضوعات استفاده می‌شود؛ کش و محدودسازی نرخ بک‌اند اصلی هنوز پیاده‌سازی نشده است |

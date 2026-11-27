@@ -153,6 +153,6 @@ As a result, each category of data is stored in the environment most suitable fo
 | Event logging (`event_logs`) | Implemented — 13 event types incl. `REGISTER` and `QUOTE_POST`; `REQUEST_FEED` with `metadata {feed_type}`; post dwell via `POST /api/posts/{id}/dwell` (`VIEW_POST` with `metadata {duration_ms, source}`) grouped by tab-scoped `session_id` (V8 index) |
 | Feed generation (chronological / smart feed) | Implemented — `GET /api/feed/chronological` and `GET /api/feed/recommended` with `Page<PostResponse>` and graceful fallback |
 | Backend ↔ Recommendation integration | Implemented — `RestClient` (`recommendation.base-url` / `RECOMMENDATION_URL`, 1500 ms timeout), `RecommendationClient` → `GET /feed?user_id=&page=&size=`, hydration via `findAllByIdsFiltered`, healthcheck on `GET /health` |
-| Analytics subsystem | Implemented — read-only FastAPI service and React dashboard: activity, event breakdown, engagement, peak hours, viewing time, most-active leaderboard (see [8-Analytics.md](./8-Analytics.md)) |
+| Analytics subsystem | Implemented — read-only FastAPI service and React dashboard: activity, event breakdown, TF-IDF post topics, engagement, peak hours, viewing time, most-active leaderboard, plus Redis-cached topic reports (see [8-Analytics.md](./8-Analytics.md)) |
 | Monitoring (Prometheus / Grafana) | Implemented — actuator `prometheus` endpoint scraped; dashboards provisioned |
-| Redis (caching / rate limiting) | Declared + running (exporter scraped), unused by application code |
+| Redis (caching / rate limiting) | Used by the analytics API for short-lived topic-report caching; core-backend caching and rate limiting remain unimplemented |

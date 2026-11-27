@@ -202,7 +202,7 @@ The brand block at the top of the left sidebar (logo + tagline) navigates to the
 
 Search (`SearchModal.vue`, opened from the sidebar input/tabs or the mobile top/bottom bars): a window fixed over the center of the screen with the same three tabs — **username** (`GET /api/users?query=`, top 8, click → profile), **post** (`GET /api/posts/search?query=`, mini rows, click → post detail), and **general** combining both with see-all shortcuts. The modal is teleported to `document.body` so the sidebar drawer's scrollbar/border never paints above it; on mobile it always opens standalone — `AppShell.vue` closes the drawers instead of stacking one behind it (sidebar-initiated search reports `search-opened`/`search-closed` up through `LeftSidebar.vue` for the same treatment). Debounced 300 ms, `Escape`/backdrop/close-button dismiss, avatars for account rows.
 
-Right sidebar data (`HotTopicsPanel.vue:7`, `PlatformNewsPanel.vue:8`): currently **static placeholder lists** (5 themed tags, 3 release entries) — no analytics/topics API exists yet. Clicking them does nothing, per the "unimplemented controls do nothing" rule (`Design.md §13`).
+Right sidebar data (`HotTopicsPanel.vue:7`, `PlatformNewsPanel.vue:8`): currently **static placeholder lists** (5 themed tags, 3 release entries). The analytics API now exposes TF-IDF post topics to its separate admin dashboard, but this public-client panel is not connected to it yet. Clicking the rows does nothing, per the "unimplemented controls do nothing" rule (`Design.md §13`).
 
 ---
 
@@ -260,7 +260,7 @@ docker compose up --build
 
 **Designed but not yet wired (UI exists, does nothing or shows placeholders):**
 
-- Hot topics and platform news content (static lists in `HotTopicsPanel.vue:7`, `PlatformNewsPanel.vue:8` — analytics/topics API is planned, not built).
+- Hot topics and platform news content (static lists in `HotTopicsPanel.vue:7`, `PlatformNewsPanel.vue:8`). The analytics API exposes TF-IDF topics to the separate admin dashboard, but the public-client panel is not wired to it.
 - Post edit/delete from the UI (API wrappers exist in `api/posts.ts:27`, no UI controls yet).
 
 A separate **React admin analytics dashboard** exists in `intelligence/analytics/analytics-ui/` (light/dark/system themes) and is documented in [8-Analytics.md](./8-Analytics.md). It is unrelated to the hot-topics panel above.
