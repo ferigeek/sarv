@@ -59,7 +59,7 @@ graph TD
 
 زیرسیستم مانیتورینگ نیز خارج از مسیر اصلی پردازش درخواست‌ها قرار دارد و اطلاعات اجرایی سرویس‌ها را جمع‌آوری و ذخیره می‌کند.
 
-![Sequence Diagram](../assets/sequence_diagram.png)
+![Sequence Diagram](../assets/sequence_diagram.svg)
 
 ---
 ## هسته مرکزی (Core Backend)

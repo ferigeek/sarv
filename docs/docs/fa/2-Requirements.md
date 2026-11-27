@@ -135,7 +135,7 @@
 
 ### نمودار Use Case
 
-![Use Case Diagram](../assets/use_case_diagram.png)
+![Use Case Diagram](../assets/use_case_diagram.svg)
 
 ### سناریوهای بحرانی
 

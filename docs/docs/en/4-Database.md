@@ -8,9 +8,9 @@ The database is designed to support users, posts, interactions, media, and event
 ---
 ## Entity Relationship Diagram (ERD)
 
-![ERD](../assets/erd.png)
+![ERD](../assets/erd.svg)
 
-> **Note:** the diagram source is maintained as PlantUML in [`assets/erd.puml`](../assets/erd.puml) — re-export `erd.png` from it after any schema change.
+> **Note:** the diagram source is maintained as PlantUML in [`assets/erd.puml`](../assets/erd.puml). The SVG is generated automatically during documentation deployment.
 
 ---
 ## Core Entities

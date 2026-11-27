@@ -59,7 +59,7 @@ The Analytics Subsystem does not sit in the request path. User behavior events a
 
 The Monitoring Subsystem operates outside the primary request-processing path and continuously collects operational metrics from the various services.
 
-![Sequence Diagram](../assets/sequence_diagram.png)
+![Sequence Diagram](../assets/sequence_diagram.svg)
 
 ---
 ## Core Backend
