@@ -1,0 +1,508 @@
+import * as React from "react"
+import { Link, useNavigate } from "react-router"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  Comment01Icon,
+  FavouriteIcon,
+  Loading03Icon,
+  RepeatIcon,
+  Share01Icon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
+  ViewIcon,
+} from "@hugeicons/core-free-icons"
+
+import { getPost, getPostAuthor } from "@/api/posts"
+import { repostPost } from "@/api/posts"
+import {
+  addReaction,
+  getReaction,
+  removeReaction,
+} from "@/api/reactions"
+import { useAuth } from "@/auth/auth-context"
+import { ComposeDialog } from "@/components/compose-dialog"
+import { InlineError } from "@/components/feedback"
+import { PostMedia } from "@/components/post-media"
+import { UserAvatar } from "@/components/user-avatar"
+import { usePostDwell } from "@/hooks/use-post-dwell"
+import { formatCount, formatFullDate, formatPostDate } from "@/lib/format"
+import type { DwellSource } from "@/api/posts"
+import type {
+  PostResponse as Post,
+  UserReaction,
+  UserSummaryResponse,
+} from "@/types/api"
+import { Button } from "@workspace/ui/components/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
+import { cn } from "@workspace/ui/lib/utils"
+
+type PostCardProps = {
+  post: Post
+  detailed?: boolean
+  dwellSource?: DwellSource
+  onFeedChanged?: () => void
+}
+
+function QuotePreview({ postId }: { postId: number }) {
+  const [post, setPost] = React.useState<Post | null>(null)
+  const [author, setAuthor] = React.useState<UserSummaryResponse | null>(
+    null
+  )
+  const [missing, setMissing] = React.useState(false)
+
+  React.useEffect(() => {
+    let active = true
+    setPost(null)
+    setMissing(false)
+
+    getPost(postId).then(
+      (result) => {
+        if (active) setPost(result)
+      },
+      () => {
+        if (active) setMissing(true)
+      }
+    )
+    getPostAuthor(postId).then(
+      (result) => {
+        if (active) setAuthor(result)
+      },
+      () => {
+        if (active) setAuthor(null)
+      }
+    )
+
+    return () => {
+      active = false
+    }
+  }, [postId])
+
+  if (missing) {
+    return (
+      <Link
+        to={`/post/${postId}`}
+        className="mt-3 block rounded-xl border p-3 text-sm text-muted-foreground hover:bg-muted/50"
+      >
+        The original post is unavailable.
+      </Link>
+    )
+  }
+
+  if (!post) {
+    return (
+      <div className="mt-3 flex items-center gap-2 rounded-xl border p-4 text-sm text-muted-foreground">
+        <HugeiconsIcon icon={Loading03Icon} size={16} className="animate-spin" />
+        Loading original post…
+      </div>
+    )
+  }
+
+  return (
+    <Link
+      to={`/post/${post.id}`}
+      className="mt-3 block rounded-xl border p-3 transition-colors hover:bg-muted/40"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <div className="flex items-center gap-2 text-sm">
+        <UserAvatar
+          profilePictureId={author?.profilePictureId}
+          displayName={author?.displayName}
+          size="sm"
+        />
+        <span className="font-semibold">
+          {author?.displayName ?? `User ${post.userId}`}
+        </span>
+        <span className="text-muted-foreground">
+          @{author?.username ?? `user${post.userId}`}
+        </span>
+        <span className="text-muted-foreground">·</span>
+        <time className="text-muted-foreground" dateTime={post.createdAt}>
+          {formatPostDate(post.createdAt)}
+        </time>
+      </div>
+      {post.content && (
+        <p className="mt-2 line-clamp-5 whitespace-pre-wrap text-sm leading-relaxed">
+          {post.content}
+        </p>
+      )}
+      {post.mediaId && <PostMedia mediaId={post.mediaId} compact className="mt-3" />}
+    </Link>
+  )
+}
+
+function CategoryLabel({
+  post,
+  originalAuthor,
+}: {
+  post: Post
+  originalAuthor: UserSummaryResponse | null
+}) {
+  if (post.postCategory === "REPOST") {
+    return (
+      <p className="mb-2 flex items-center gap-1.5 pl-[52px] text-xs font-semibold text-muted-foreground">
+        <HugeiconsIcon icon={RepeatIcon} size={15} />
+        Reposted
+      </p>
+    )
+  }
+  if (post.postCategory === "QUOTE") {
+    return (
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+        <HugeiconsIcon icon={Share01Icon} size={15} />
+        Quoted {originalAuthor ? `@${originalAuthor.username}` : "a post"}
+      </p>
+    )
+  }
+  return null
+}
+
+function Stat({
+  icon,
+  value,
+  label,
+}: {
+  icon: Parameters<typeof HugeiconsIcon>[0]["icon"]
+  value: number
+  label: string
+}) {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+      title={`${formatCount(value)} ${label}`}
+    >
+      <HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} />
+      <span>{formatCount(value)}</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  )
+}
+
+function ActionButton({
+  icon,
+  label,
+  active,
+  disabled,
+  onClick,
+  className,
+}: {
+  icon: React.ComponentProps<typeof HugeiconsIcon>["icon"]
+  label: string
+  active?: boolean
+  disabled?: boolean
+  onClick: () => void
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+        active && "text-primary",
+        className
+      )}
+    >
+      <HugeiconsIcon icon={icon} size={17} strokeWidth={active ? 2.4 : 1.8} />
+      <span>{label}</span>
+    </button>
+  )
+}
+
+export function PostCard({
+  post,
+  detailed = false,
+  dwellSource,
+  onFeedChanged,
+}: PostCardProps) {
+  const navigate = useNavigate()
+  const { user: currentUser } = useAuth()
+  const [author, setAuthor] = React.useState<UserSummaryResponse | null>(null)
+  const [originalAuthor, setOriginalAuthor] =
+    React.useState<UserSummaryResponse | null>(null)
+  const [likeCount, setLikeCount] = React.useState(post.likeCount)
+  const [dislikeCount, setDislikeCount] = React.useState(post.dislikeCount)
+  const [reaction, setReaction] = React.useState<UserReaction>(0)
+  const [reacting, setReacting] = React.useState(false)
+  const [showRepost, setShowRepost] = React.useState(false)
+  const [reposting, setReposting] = React.useState(false)
+  const [repostError, setRepostError] = React.useState("")
+  const [showQuote, setShowQuote] = React.useState(false)
+  const { ref: dwellRef } = usePostDwell(post.id, {
+    source: dwellSource,
+    enabled: Boolean(dwellSource),
+  })
+
+  React.useEffect(() => {
+    let active = true
+    setLikeCount(post.likeCount)
+    setDislikeCount(post.dislikeCount)
+    setReaction(0)
+
+    getPostAuthor(post.id).then(
+      (result) => {
+        if (active) setAuthor(result)
+      },
+      () => {
+        if (active) setAuthor(null)
+      }
+    )
+    getReaction(post.id).then(
+      (result) => {
+        if (!active) return
+        setLikeCount(result.likeCount)
+        setDislikeCount(result.dislikeCount)
+        setReaction(result.userReaction)
+      },
+      () => {
+        // Counts from the post are still useful when reaction status fails.
+      }
+    )
+
+    if (post.repostOfId) {
+      getPostAuthor(post.repostOfId).then(
+        (result) => {
+          if (active) setOriginalAuthor(result)
+        },
+        () => {
+          if (active) setOriginalAuthor(null)
+        }
+      )
+    }
+
+    return () => {
+      active = false
+    }
+  }, [post.id, post.likeCount, post.dislikeCount, post.repostOfId])
+
+  async function react(next: 1 | -1) {
+    if (reacting) return
+    const previousReaction = reaction
+    const previousLikes = likeCount
+    const previousDislikes = dislikeCount
+    setReacting(true)
+
+    try {
+      if (reaction === next) {
+        await removeReaction(post.id)
+        if (next === 1) {
+          setLikeCount((count: number) => Math.max(0, count - 1))
+        } else {
+          setDislikeCount((count: number) => Math.max(0, count - 1))
+        }
+        setReaction(0)
+      } else {
+        const result = await addReaction(post.id, next)
+        setLikeCount(result.likeCount)
+        setDislikeCount(result.dislikeCount)
+        setReaction(result.userReaction)
+      }
+    } catch {
+      setReaction(previousReaction)
+      setLikeCount(previousLikes)
+      setDislikeCount(previousDislikes)
+    } finally {
+      setReacting(false)
+    }
+  }
+
+  async function confirmRepost() {
+    setReposting(true)
+    setRepostError("")
+    try {
+      const created = await repostPost(post.id)
+      setShowRepost(false)
+      onFeedChanged?.()
+      navigate(`/post/${created.id}`)
+    } catch (caught) {
+      setRepostError(
+        caught instanceof Error ? caught.message : "Could not repost."
+      )
+    } finally {
+      setReposting(false)
+    }
+  }
+
+  const authorName = author?.displayName ?? `User ${post.userId}`
+  const username = author?.username ?? `user${post.userId}`
+  const isRepost = post.postCategory === "REPOST"
+  const showContent = Boolean(post.content) && !isRepost
+  const canInteract = Boolean(currentUser)
+
+  return (
+    <article
+      ref={dwellRef}
+      className={cn(
+        "relative border-b bg-background px-4 py-3 transition-colors",
+        !detailed && "hover:bg-muted/25"
+      )}
+      aria-label={`Post by ${authorName}`}
+    >
+      <CategoryLabel post={post} originalAuthor={originalAuthor} />
+
+      <div className="flex gap-3">
+        <Link
+          to={`/profile/${post.userId}`}
+          className="h-fit rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={`View ${authorName}'s profile`}
+        >
+          <UserAvatar
+            profilePictureId={author?.profilePictureId}
+            displayName={authorName}
+            className="size-10"
+          />
+        </Link>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-1.5 text-sm">
+            <Link
+              to={`/profile/${post.userId}`}
+              className="min-w-0 truncate font-bold hover:underline"
+            >
+              {authorName}
+            </Link>
+            <span className="truncate text-muted-foreground">@{username}</span>
+            <span className="text-muted-foreground">·</span>
+            <time
+              className="shrink-0 text-muted-foreground hover:underline"
+              dateTime={post.createdAt}
+              title={formatFullDate(post.createdAt)}
+            >
+              {formatPostDate(post.createdAt)}
+            </time>
+          </div>
+
+          {post.postCategory === "COMMENT" && post.parentId && (
+            <Link
+              to={`/post/${post.parentId}`}
+              className="text-xs text-muted-foreground hover:text-primary hover:underline"
+            >
+              Replying to a post
+            </Link>
+          )}
+
+          {showContent &&
+            (detailed ? (
+              <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed">
+                {post.content}
+              </p>
+            ) : (
+              <Link
+                to={`/post/${post.id}`}
+                className="mt-1 block whitespace-pre-wrap break-words text-[15px] leading-relaxed outline-none focus-visible:underline"
+              >
+                {post.content}
+              </Link>
+            ))}
+
+          {post.repostOfId && (
+            <QuotePreview postId={post.repostOfId} />
+          )}
+
+          {post.mediaId && (
+            <div className="mt-3">
+              <PostMedia mediaId={post.mediaId} />
+            </div>
+          )}
+
+          <div className="mt-3 flex max-w-md items-center justify-between gap-1">
+            <Stat icon={ViewIcon} value={post.viewCount} label="views" />
+            <Stat
+              icon={Comment01Icon}
+              value={post.commentCount}
+              label="comments"
+            />
+
+            <ActionButton
+              icon={ThumbsUpIcon}
+              label={formatCount(likeCount)}
+              active={reaction === 1}
+              disabled={!canInteract || reacting}
+              onClick={() => void react(1)}
+              className="hover:bg-emerald-500/10 hover:text-emerald-500"
+            />
+            <ActionButton
+              icon={ThumbsDownIcon}
+              label={formatCount(dislikeCount)}
+              active={reaction === -1}
+              disabled={!canInteract || reacting}
+              onClick={() => void react(-1)}
+            />
+
+            <ActionButton
+              icon={RepeatIcon}
+              label="Repost"
+              disabled={!canInteract}
+              onClick={() => setShowRepost(true)}
+              className="hover:bg-emerald-500/10 hover:text-emerald-500"
+            />
+            <ActionButton
+              icon={Share01Icon}
+              label="Quote"
+              disabled={!canInteract}
+              onClick={() => setShowQuote(true)}
+            />
+            {!detailed && (
+              <ActionButton
+                icon={FavouriteIcon}
+                label="Reply"
+                disabled={!canInteract}
+                onClick={() => navigate(`/post/${post.id}`)}
+                className="hover:bg-pink-500/10 hover:text-pink-500"
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
+      <Dialog open={showRepost} onOpenChange={(open) => !reposting && setShowRepost(open)}>
+        <DialogContent showCloseButton={false} className="rounded-2xl sm:max-w-md">
+          <DialogTitle>Repost this post?</DialogTitle>
+          <DialogDescription>
+            It will appear in your followers&apos; feeds as a repost.
+          </DialogDescription>
+          <blockquote className="line-clamp-4 rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">
+            {post.content || "Media post"}
+          </blockquote>
+          {repostError && <InlineError message={repostError} />}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className="rounded-full"
+              disabled={reposting}
+              onClick={() => setShowRepost(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="rounded-full font-bold"
+              disabled={reposting}
+              onClick={() => void confirmRepost()}
+            >
+              {reposting ? "Reposting…" : "Repost"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ComposeDialog
+        open={showQuote}
+        onOpenChange={setShowQuote}
+        mode="quote"
+        quotedPost={post}
+        onCreated={() => {
+          setShowQuote(false)
+          onFeedChanged?.()
+        }}
+      />
+    </article>
+  )
+}

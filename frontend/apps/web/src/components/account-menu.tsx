@@ -1,0 +1,126 @@
+import { useNavigate } from "react-router"
+import { HugeiconsIcon } from "@hugeicons/react"
+import {
+  ComputerIcon,
+  FavouriteIcon,
+  Logout01Icon,
+  Moon02Icon,
+  Sun03Icon,
+  Tick02Icon,
+  UserCircleIcon,
+} from "@hugeicons/core-free-icons"
+
+import { useAuth } from "@/auth/auth-context"
+import { useTheme, type Theme } from "@/components/theme-provider"
+import { UserAvatar } from "@/components/user-avatar"
+import { Button } from "@workspace/ui/components/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu"
+import { cn } from "@workspace/ui/lib/utils"
+
+const themeOptions: Array<{ value: Theme; label: string; icon: typeof Sun03Icon }> = [
+  { value: "light", label: "Light", icon: Sun03Icon },
+  { value: "dark", label: "Dark", icon: Moon02Icon },
+  { value: "system", label: "System", icon: ComputerIcon },
+]
+
+export function AccountMenu({ compact = false }: { compact?: boolean }) {
+  const { user, logout } = useAuth()
+  const { theme, setTheme } = useTheme()
+  const navigate = useNavigate()
+
+  if (!user) return null
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            className={cn(
+              "h-12 w-full justify-start gap-3 rounded-full px-2 text-left",
+              compact && "justify-center px-0"
+            )}
+          />
+        }
+      >
+        <UserAvatar
+          profilePictureId={user.profilePictureId}
+          displayName={user.displayName}
+          className="size-9 shrink-0"
+        />
+        {!compact && (
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold">
+              {user.displayName}
+            </span>
+            <span className="block truncate text-xs font-normal text-muted-foreground">
+              @{user.username}
+            </span>
+          </span>
+        )}
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent align="start" side="top" className="w-64">
+        <DropdownMenuLabel className="px-3 py-2">
+          <span className="block font-semibold text-foreground">
+            {user.displayName}
+          </span>
+          <span className="block font-normal">@{user.username}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="cursor-pointer rounded-lg"
+          onClick={() => navigate("/profile")}
+        >
+          <HugeiconsIcon icon={UserCircleIcon} size={18} />
+          Profile
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="cursor-pointer rounded-lg"
+          onClick={() => navigate("/liked")}
+        >
+          <HugeiconsIcon icon={FavouriteIcon} size={18} />
+          Reactions
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Appearance</DropdownMenuLabel>
+        {themeOptions.map((option) => (
+          <DropdownMenuItem
+            key={option.value}
+            className="cursor-pointer rounded-lg"
+            onClick={() => setTheme(option.value)}
+          >
+            <HugeiconsIcon icon={option.icon} size={17} />
+            {option.label}
+            {theme === option.value && (
+              <HugeiconsIcon
+                icon={Tick02Icon}
+                size={16}
+                className="ml-auto text-primary"
+              />
+            )}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          className="cursor-pointer rounded-lg"
+          onClick={() => {
+            logout()
+            navigate("/login", { replace: true })
+          }}
+        >
+          <HugeiconsIcon icon={Logout01Icon} size={18} />
+          Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
