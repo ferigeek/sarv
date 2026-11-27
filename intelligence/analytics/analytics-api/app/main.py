@@ -14,6 +14,7 @@ from app.routers import (
     events,
     health,
     peak_hours,
+    topics,
     users,
     viewing_time,
 )
@@ -57,3 +58,4 @@ app.include_router(events.router, prefix="/api/analytics", tags=["analytics"])
 app.include_router(engagement.router, prefix="/api/analytics", tags=["analytics"])
 app.include_router(viewing_time.router, prefix="/api/analytics", tags=["analytics"])
 app.include_router(users.router, prefix="/api/analytics", tags=["analytics"])
+app.include_router(topics.router, prefix="/api/analytics", tags=["analytics"])

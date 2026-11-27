@@ -106,3 +106,18 @@ class MostActiveUsersResponse(BaseModel):
     end_time: datetime
     limit: int
     users: list[ActiveUser]
+
+
+class TopicTerm(BaseModel):
+    term: str
+    score: float
+    document_frequency: int
+
+
+class TopicsResponse(BaseModel):
+    start_time: datetime
+    end_time: datetime
+    limit: int
+    post_count: int
+    topics: list[TopicTerm]
+    summary: str
