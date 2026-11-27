@@ -46,9 +46,10 @@ export default function OverviewPage() {
     (signal) => getMostActiveUsers(filters, 5, signal),
     key,
   )
+  const topicKey = [filters.startIso, filters.endIso, filters.refreshKey]
   const topics = useReport(
     (signal) => getTopics(filters, 20, signal),
-    key,
+    topicKey,
   )
 
   const activityBuckets = activity.data?.buckets ?? []
