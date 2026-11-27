@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -41,6 +42,8 @@ class Settings(BaseSettings):
     analytics_token_ttl_minutes: int = 720
     analytics_cors_origins: str = "http://localhost:5173"
     analytics_query_timeout_ms: int = 30_000
+    redis_url: str = "redis://localhost:6379/0"
+    analytics_topics_cache_ttl_seconds: int = Field(default=300, gt=0)
 
     core_db_url: str | None = None
     analytics_db_url: str | None = None

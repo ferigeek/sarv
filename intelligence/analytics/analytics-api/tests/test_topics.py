@@ -1,8 +1,11 @@
+import copy
 import unittest
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
+from app.cache import CacheUnavailable, get_cache
+from app.config import settings
 from app.db import get_core_db
 from app.dependencies import get_current_user
 from app.errors import ReportValidationError
@@ -13,6 +16,25 @@ from fakes import FakeSession, current_user
 UTC = timezone.utc
 START = datetime(2026, 1, 1, tzinfo=UTC)
 END = START + timedelta(days=1)
+
+
+class FakeJsonCache:
+    def __init__(self) -> None:
+        self.entries: dict[str, dict] = {}
+        self.ttls: dict[str, int] = {}
+        self.read_error = False
+        self.write_error = False
+
+    def get(self, key: str) -> dict | None:
+        if self.read_error:
+            raise CacheUnavailable
+        return copy.deepcopy(self.entries.get(key))
+
+    def set(self, key: str, value: dict, ttl: int) -> None:
+        if self.write_error:
+            raise CacheUnavailable
+        self.entries[key] = copy.deepcopy(value)
+        self.ttls[key] = ttl
 
 
 class TopicsReportTest(unittest.TestCase):
@@ -91,22 +113,27 @@ class TopicsReportTest(unittest.TestCase):
 class TopicsEndpointTest(unittest.TestCase):
     def setUp(self) -> None:
         self.db = FakeSession([("redis python",), ("redis cache",)])
+        self.cache = FakeJsonCache()
         app.dependency_overrides[get_core_db] = lambda: self.db
+        app.dependency_overrides[get_cache] = lambda: self.cache
         app.dependency_overrides[get_current_user] = current_user
         self.client = TestClient(app)
 
     def tearDown(self) -> None:
         app.dependency_overrides.clear()
 
-    def test_returns_topics(self) -> None:
-        response = self.client.get(
+    def _request(self, limit: int = 5):
+        return self.client.get(
             "/api/analytics/topics",
             params={
                 "start_time": START.isoformat(),
                 "end_time": END.isoformat(),
-                "limit": 5,
+                "limit": limit,
             },
         )
+
+    def test_returns_topics(self) -> None:
+        response = self._request()
 
         self.assertEqual(response.status_code, 200)
         body = response.json()
@@ -115,15 +142,67 @@ class TopicsEndpointTest(unittest.TestCase):
         self.assertEqual(body["topics"][0]["term"], "redis")
         self.assertIn("Dominant topics", body["summary"])
 
-    def test_limit_above_max_maps_to_422(self) -> None:
-        response = self.client.get(
-            "/api/analytics/topics",
-            params={
-                "start_time": START.isoformat(),
-                "end_time": END.isoformat(),
-                "limit": 51,
-            },
+    def test_first_request_is_cached_and_second_is_a_hit(self) -> None:
+        first = self._request()
+        second = self._request()
+
+        self.assertEqual(first.headers["X-Cache"], "MISS")
+        self.assertEqual(second.headers["X-Cache"], "HIT")
+        self.assertEqual(first.json(), second.json())
+        self.assertEqual(len(self.db.queries), 1)
+        self.assertEqual(len(self.cache.entries), 1)
+        self.assertTrue(
+            all(
+                ttl == settings.analytics_topics_cache_ttl_seconds
+                for ttl in self.cache.ttls.values()
+            )
         )
+
+    def test_cache_key_changes_with_limit(self) -> None:
+        self.db = FakeSession([("redis python",)], [("redis python",)])
+
+        first = self._request(limit=5)
+        second = self._request(limit=6)
+
+        self.assertEqual(first.headers["X-Cache"], "MISS")
+        self.assertEqual(second.headers["X-Cache"], "MISS")
+        self.assertEqual(len(self.cache.entries), 2)
+        self.assertEqual(len(self.db.queries), 2)
+
+    def test_malformed_cache_entry_is_recomputed(self) -> None:
+        self.db = FakeSession([("redis python",)], [("redis python",)])
+        first = self._request()
+        key = next(iter(self.cache.entries))
+        self.cache.entries[key] = {"unexpected": "response"}
+
+        second = self._request()
+
+        self.assertEqual(first.headers["X-Cache"], "MISS")
+        self.assertEqual(second.headers["X-Cache"], "MISS")
+        self.assertEqual(len(self.db.queries), 2)
+
+    def test_read_failure_bypasses_cache(self) -> None:
+        self.cache.read_error = True
+
+        response = self._request()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["X-Cache"], "BYPASS")
+        self.assertEqual(len(self.db.queries), 1)
+        self.assertEqual(self.cache.entries, {})
+
+    def test_write_failure_bypasses_cache(self) -> None:
+        self.cache.write_error = True
+
+        response = self._request()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["X-Cache"], "BYPASS")
+        self.assertEqual(len(self.db.queries), 1)
+        self.assertEqual(self.cache.entries, {})
+
+    def test_limit_above_max_maps_to_422(self) -> None:
+        response = self._request(limit=51)
 
         self.assertEqual(response.status_code, 422)
 
@@ -141,13 +220,7 @@ class TopicsEndpointTest(unittest.TestCase):
     def test_requires_authentication(self) -> None:
         app.dependency_overrides.pop(get_current_user)
 
-        response = self.client.get(
-            "/api/analytics/topics",
-            params={
-                "start_time": START.isoformat(),
-                "end_time": END.isoformat(),
-            },
-        )
+        response = self._request()
 
         self.assertEqual(response.status_code, 401)
 

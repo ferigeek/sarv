@@ -57,11 +57,15 @@ services:
       ANALYTICS_SECRET_KEY: ${ANALYTICS_SECRET_KEY}
       ANALYTICS_TOKEN_TTL_MINUTES: ${ANALYTICS_TOKEN_TTL_MINUTES:-720}
       ANALYTICS_CORS_ORIGINS: ${ANALYTICS_CORS_ORIGINS:-http://localhost:5173}
+      REDIS_URL: redis://redis:6379/0
+      ANALYTICS_TOPICS_CACHE_TTL_SECONDS: ${ANALYTICS_TOPICS_CACHE_TTL_SECONDS:-300}
     ports:
       - "8001:8001"
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request, sys; urllib.request.urlopen('http://localhost:8001/health', timeout=2).read() or sys.exit(1)\""]
       interval: 10s

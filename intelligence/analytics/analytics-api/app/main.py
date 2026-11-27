@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.cache import json_cache
 from app.config import DEFAULT_SECRET, settings
 from app.db import analytics_engine, core_engine
 from app.errors import register_exception_handlers
@@ -30,6 +31,7 @@ async def lifespan(app: FastAPI):
             "Set a long random value before deploying."
         )
     yield
+    json_cache.close()
     core_engine.dispose()
     analytics_engine.dispose()
 
