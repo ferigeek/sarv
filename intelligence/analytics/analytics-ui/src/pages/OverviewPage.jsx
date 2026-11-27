@@ -7,11 +7,12 @@ import {
 } from '@ant-design/icons'
 import { Col, Row, Typography } from 'antd'
 
-import { getActivity, getEngagement, getEvents, getMostActiveUsers, getPeakHours, getViewingTime } from '../api/analytics'
+import { getActivity, getEngagement, getEvents, getMostActiveUsers, getPeakHours, getTopics, getViewingTime } from '../api/analytics'
 import { ActiveUsersChart } from '../charts/ActiveUsersChart'
 import { EngagementChart } from '../charts/EngagementChart'
 import { EventTopPie } from '../charts/EventTopPie'
 import { PeakHoursChart } from '../charts/PeakHoursChart'
+import { TopicsChart } from '../charts/TopicsChart'
 import { ActiveUsersTable } from '../components/ActiveUsersTable'
 import { KpiCard } from '../components/KpiCard'
 import { PageTitle } from '../components/PageTitle'
@@ -19,6 +20,7 @@ import { ReportCard } from '../components/ReportCard'
 import { ViewingSourceSummary } from '../components/ViewingSourceSummary'
 import { useFilters } from '../filters/useFilters'
 import { useReport } from '../hooks/useReport'
+import { topTopicTerms } from '../utils/topicData'
 import {
   formatDuration,
   formatHour,
@@ -44,10 +46,15 @@ export default function OverviewPage() {
     (signal) => getMostActiveUsers(filters, 5, signal),
     key,
   )
+  const topics = useReport(
+    (signal) => getTopics(filters, 20, signal),
+    key,
+  )
 
   const activityBuckets = activity.data?.buckets ?? []
   const peakHour = peak.data?.peak_hour
   const topTypes = buildEventPieData(events.data?.top_types)
+  const overviewTopics = topTopicTerms(topics.data?.topics, 5)
   const busiestCaption = peakHour
     ? `${formatNumber(peakHour.event_count)} events · ${formatNumber(
         peakHour.active_users,
@@ -223,6 +230,19 @@ export default function OverviewPage() {
           </ReportCard>
         </Col>
       </Row>
+
+      <ReportCard
+        description="Top five post terms by aggregate TF-IDF score"
+        empty={overviewTopics.length === 0}
+        emptyText="No usable post text in this range."
+        error={topics.error}
+        height={280}
+        loading={topics.loading}
+        onRetry={filters.refresh}
+        title="Post topics"
+      >
+        <TopicsChart height={280} topics={overviewTopics} />
+      </ReportCard>
     </div>
   )
 }

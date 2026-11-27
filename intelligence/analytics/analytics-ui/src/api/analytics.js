@@ -59,3 +59,14 @@ export function getMostActiveUsers(filters, limit, signal) {
     signal,
   })
 }
+
+export function getTopics(filters, limit, signal) {
+  return request('/api/analytics/topics', {
+    params: {
+      start_time: filters.start.toISOString(),
+      end_time: filters.end.toISOString(),
+      limit,
+    },
+    signal,
+  })
+}

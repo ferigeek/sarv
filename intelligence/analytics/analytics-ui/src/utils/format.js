@@ -3,6 +3,9 @@ const decimalFormatter = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
   minimumFractionDigits: 1,
 })
+const scoreFormatter = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 3,
+})
 
 const MONTHS = [
   'Jan',
@@ -52,6 +55,13 @@ export function formatDecimal(value) {
     return '—'
   }
   return decimalFormatter.format(Number(value))
+}
+
+export function formatScore(value) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+    return '—'
+  }
+  return scoreFormatter.format(Number(value))
 }
 
 export function formatDuration(milliseconds) {

@@ -9,6 +9,7 @@ import {
   formatHour,
   formatNumber,
   formatRangeLabel,
+  formatScore,
 } from './format.js'
 
 test('formatNumber renders integers and dash for missing values', () => {
@@ -23,6 +24,12 @@ test('formatDecimal renders one decimal place', () => {
   assert.equal(formatDecimal(4.5), '4.5')
   assert.equal(formatDecimal(4.56), '4.6')
   assert.equal(formatDecimal(null), '—')
+})
+
+test('formatScore renders TF-IDF scores with up to three decimals', () => {
+  assert.equal(formatScore(1.23456), '1.235')
+  assert.equal(formatScore(2), '2')
+  assert.equal(formatScore(null), '—')
 })
 
 test('formatDuration scales milliseconds into readable units', () => {

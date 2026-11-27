@@ -13,6 +13,7 @@ import {
   MostActiveUsersPage,
   OverviewPage,
   PeakHoursPage,
+  TopicsPage,
   ViewingTimePage,
 } from './pages/lazyPages'
 import NotFoundPage from './pages/NotFoundPage'
@@ -98,6 +99,14 @@ export const router = createBrowserRouter([
         element: (
           <LazyPage>
             <MostActiveUsersPage />
+          </LazyPage>
+        ),
+      },
+      {
+        path: 'topics',
+        element: (
+          <LazyPage>
+            <TopicsPage />
           </LazyPage>
         ),
       },
