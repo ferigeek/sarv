@@ -26,7 +26,11 @@ export function PostMedia({
         )}
         role="status"
       >
-        <HugeiconsIcon icon={Loading03Icon} size={22} className="animate-spin" />
+        <HugeiconsIcon
+          icon={Loading03Icon}
+          size={22}
+          className="animate-spin"
+        />
       </div>
     )
   }
@@ -48,10 +52,7 @@ export function PostMedia({
 
   return (
     <div
-      className={cn(
-        "overflow-hidden rounded-2xl border bg-black/5",
-        className
-      )}
+      className={cn("overflow-hidden rounded-2xl border bg-black/5", className)}
     >
       {isVideo ? (
         <video

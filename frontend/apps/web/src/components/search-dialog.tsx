@@ -89,8 +89,10 @@ export function SearchDialog({
       Promise.allSettled([usersPromise, postsPromise])
         .then(([userResult, postResult]) => {
           if (sequence.current !== requestId) return
-          if (userResult.status === "fulfilled") setUsers(userResult.value.content)
-          if (postResult.status === "fulfilled") setPosts(postResult.value.content)
+          if (userResult.status === "fulfilled")
+            setUsers(userResult.value.content)
+          if (postResult.status === "fulfilled")
+            setPosts(postResult.value.content)
 
           if (
             userResult.status === "rejected" &&
@@ -152,7 +154,11 @@ export function SearchDialog({
             )}
           </div>
 
-          <div className="mt-3 flex gap-1" role="tablist" aria-label="Search type">
+          <div
+            className="mt-3 flex gap-1"
+            role="tablist"
+            aria-label="Search type"
+          >
             {tabs.map((item) => (
               <button
                 key={item.value}
@@ -174,14 +180,21 @@ export function SearchDialog({
         <div className="max-h-[58dvh] overflow-y-auto">
           {!trimmed ? (
             <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-              <HugeiconsIcon icon={Search01Icon} size={28} className="text-muted-foreground" />
+              <HugeiconsIcon
+                icon={Search01Icon}
+                size={28}
+                className="text-muted-foreground"
+              />
               <p className="font-semibold">Find what you&apos;re looking for</p>
               <p className="text-sm text-muted-foreground">
                 Search for people or posts across Sarv.
               </p>
             </div>
           ) : error ? (
-            <p role="alert" className="px-6 py-10 text-center text-sm text-destructive">
+            <p
+              role="alert"
+              className="px-6 py-10 text-center text-sm text-destructive"
+            >
               {error}
             </p>
           ) : loading && !users.length && !posts.length ? (
@@ -273,14 +286,18 @@ export function SearchDialog({
                           <span>·</span>
                           <span>{formatPostDate(post.createdAt)}</span>
                         </div>
-                        <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-sm">
+                        <p className="mt-1 line-clamp-2 text-sm whitespace-pre-wrap">
                           {post.content ||
                             (post.postCategory === "REPOST"
                               ? "Repost"
                               : "(no text)")}
                         </p>
                         {post.mediaId && (
-                          <PostMedia mediaId={post.mediaId} compact className="mt-2 max-h-40" />
+                          <PostMedia
+                            mediaId={post.mediaId}
+                            compact
+                            className="mt-2 max-h-40"
+                          />
                         )}
                       </button>
                     ))

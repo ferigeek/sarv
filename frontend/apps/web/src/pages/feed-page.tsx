@@ -6,7 +6,7 @@ import { SentIcon } from "@hugeicons/core-free-icons"
 import { getChronologicalFeed, getRecommendedFeed } from "@/api/feed"
 import { ApiError } from "@/api/client"
 import type { ShellOutletContext } from "@/app/layout-context"
-import { EmptyState, ErrorState, PageHeader, PostSkeletons } from "@/components/feedback"
+import { EmptyState, ErrorState, PostSkeletons } from "@/components/feedback"
 import { PostCard } from "@/components/post-card"
 import { UserAvatar } from "@/components/user-avatar"
 import { useAuth } from "@/auth/auth-context"
@@ -86,7 +86,8 @@ export function FeedPage() {
         )
         setPage(result.page.number)
         setHasMore(
-          result.content.length > 0 && result.page.number + 1 < result.page.totalPages
+          result.content.length > 0 &&
+            result.page.number + 1 < result.page.totalPages
         )
       } catch (caught) {
         if (requestSequence.current !== sequence) return
@@ -126,9 +127,10 @@ export function FeedPage() {
 
   return (
     <section aria-label="Home feed">
-      <PageHeader title="Home" className="hidden sm:flex" />
-
       <div className="sticky top-14 z-20 border-b bg-background/88 backdrop-blur-xl md:top-0">
+        <div className="hidden h-14 items-center px-4 md:flex">
+          <h1 className="text-xl font-bold tracking-tight">Home</h1>
+        </div>
         <div className="grid grid-cols-2" role="tablist" aria-label="Feed">
           {(
             [
@@ -186,7 +188,10 @@ export function FeedPage() {
           title="Your feed is quiet"
           description="Follow people or publish the first post to get the conversation started."
           action={
-            <Button className="mt-2 rounded-full font-bold" onClick={openComposer}>
+            <Button
+              className="mt-2 rounded-full font-bold"
+              onClick={openComposer}
+            >
               Create a post
             </Button>
           }
@@ -206,7 +211,11 @@ export function FeedPage() {
 
           {loadingMore && <PostSkeletons count={2} />}
           {error && (
-            <ErrorState message={error} onRetry={() => void loadPage(page + 1, true)} compact />
+            <ErrorState
+              message={error}
+              onRetry={() => void loadPage(page + 1, true)}
+              compact
+            />
           )}
           {hasMore ? (
             <div className="flex justify-center p-5">

@@ -222,7 +222,9 @@ export function ProfilePage() {
       return
     }
     if (trimmedBio.length === 1 || trimmedLocation.length === 1) {
-      setSaveError("Bio and location must be at least 2 characters when provided.")
+      setSaveError(
+        "Bio and location must be at least 2 characters when provided."
+      )
       return
     }
 
@@ -264,7 +266,12 @@ export function ProfilePage() {
         <PageHeader
           title="Profile"
           back={
-            <Button variant="ghost" size="icon" className="rounded-full" onClick={goBack}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              onClick={goBack}
+            >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
             </Button>
           }
@@ -280,12 +287,20 @@ export function ProfilePage() {
         <PageHeader
           title="Profile"
           back={
-            <Button variant="ghost" size="icon" className="rounded-full" onClick={goBack}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              onClick={goBack}
+            >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
             </Button>
           }
         />
-        <ErrorState message={error || "Profile not found."} onRetry={() => navigate(0)} />
+        <ErrorState
+          message={error || "Profile not found."}
+          onRetry={() => navigate(0)}
+        />
       </section>
     )
   }
@@ -296,7 +311,12 @@ export function ProfilePage() {
         title={profile.displayName}
         subtitle={`${formatCount(posts.length)} posts`}
         back={
-          <Button variant="ghost" size="icon" className="rounded-full" onClick={goBack}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="rounded-full"
+            onClick={goBack}
+          >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
             <span className="sr-only">Back</span>
           </Button>
@@ -347,12 +367,14 @@ export function ProfilePage() {
         </div>
 
         <div className="mt-3">
-          <h2 className="text-2xl font-bold leading-tight">{profile.displayName}</h2>
+          <h2 className="text-2xl leading-tight font-bold">
+            {profile.displayName}
+          </h2>
           <p className="text-sm text-muted-foreground">@{profile.username}</p>
         </div>
 
         {profile.bio && (
-          <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed">
+          <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-wrap">
             {profile.bio}
           </p>
         )}
@@ -389,7 +411,11 @@ export function ProfilePage() {
           </button>
         </div>
 
-        {followError && <div className="mt-3"><InlineError message={followError} /></div>}
+        {followError && (
+          <div className="mt-3">
+            <InlineError message={followError} />
+          </div>
+        )}
         {saved && (
           <p className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-600 dark:text-emerald-400">
             Profile updated.
@@ -448,7 +474,10 @@ export function ProfilePage() {
         </>
       )}
 
-      <Dialog open={editOpen} onOpenChange={(open) => !saving && setEditOpen(open)}>
+      <Dialog
+        open={editOpen}
+        onOpenChange={(open) => !saving && setEditOpen(open)}
+      >
         <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-lg">
           <DialogTitle>Edit profile</DialogTitle>
           <DialogDescription>

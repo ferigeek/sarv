@@ -67,7 +67,11 @@ export function ErrorState({
         compact ? "py-6" : "py-16"
       )}
     >
-      <HugeiconsIcon icon={AlertCircleIcon} size={26} className="text-destructive" />
+      <HugeiconsIcon
+        icon={AlertCircleIcon}
+        size={26}
+        className="text-destructive"
+      />
       <p className="max-w-sm text-sm text-muted-foreground">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>

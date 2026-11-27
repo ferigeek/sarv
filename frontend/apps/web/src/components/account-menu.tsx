@@ -17,6 +17,7 @@ import { Button } from "@workspace/ui/components/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -24,7 +25,11 @@ import {
 } from "@workspace/ui/components/dropdown-menu"
 import { cn } from "@workspace/ui/lib/utils"
 
-const themeOptions: Array<{ value: Theme; label: string; icon: typeof Sun03Icon }> = [
+const themeOptions: Array<{
+  value: Theme
+  label: string
+  icon: typeof Sun03Icon
+}> = [
   { value: "light", label: "Light", icon: Sun03Icon },
   { value: "dark", label: "Dark", icon: Moon02Icon },
   { value: "system", label: "System", icon: ComputerIcon },
@@ -44,8 +49,10 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
           <Button
             variant="ghost"
             className={cn(
-              "h-12 w-full justify-start gap-3 rounded-full px-2 text-left",
-              compact && "justify-center px-0"
+              "rounded-full",
+              compact
+                ? "size-11 justify-center p-0"
+                : "h-12 w-full justify-start gap-3 px-2 text-left"
             )}
           />
         }
@@ -68,46 +75,49 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="start" side="top" className="w-64">
-        <DropdownMenuLabel className="px-3 py-2">
-          <span className="block font-semibold text-foreground">
-            {user.displayName}
-          </span>
-          <span className="block font-normal">@{user.username}</span>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="cursor-pointer rounded-lg"
-          onClick={() => navigate("/profile")}
-        >
-          <HugeiconsIcon icon={UserCircleIcon} size={18} />
-          Profile
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="cursor-pointer rounded-lg"
-          onClick={() => navigate("/liked")}
-        >
-          <HugeiconsIcon icon={FavouriteIcon} size={18} />
-          Reactions
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-        {themeOptions.map((option) => (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="px-3 py-2">
+            <span className="block font-semibold text-foreground">
+              {user.displayName}
+            </span>
+            <span className="block font-normal">@{user.username}</span>
+          </DropdownMenuLabel>
           <DropdownMenuItem
-            key={option.value}
             className="cursor-pointer rounded-lg"
-            onClick={() => setTheme(option.value)}
+            onClick={() => navigate("/profile")}
           >
-            <HugeiconsIcon icon={option.icon} size={17} />
-            {option.label}
-            {theme === option.value && (
-              <HugeiconsIcon
-                icon={Tick02Icon}
-                size={16}
-                className="ml-auto text-primary"
-              />
-            )}
+            <HugeiconsIcon icon={UserCircleIcon} size={18} />
+            Profile
           </DropdownMenuItem>
-        ))}
+          <DropdownMenuItem
+            className="cursor-pointer rounded-lg"
+            onClick={() => navigate("/liked")}
+          >
+            <HugeiconsIcon icon={FavouriteIcon} size={18} />
+            Reactions
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Appearance</DropdownMenuLabel>
+          {themeOptions.map((option) => (
+            <DropdownMenuItem
+              key={option.value}
+              className="cursor-pointer rounded-lg"
+              onClick={() => setTheme(option.value)}
+            >
+              <HugeiconsIcon icon={option.icon} size={17} />
+              {option.label}
+              {theme === option.value && (
+                <HugeiconsIcon
+                  icon={Tick02Icon}
+                  size={16}
+                  className="ml-auto text-primary"
+                />
+              )}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"

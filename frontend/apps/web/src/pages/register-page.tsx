@@ -43,8 +43,7 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = React.useState(false)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
-  const redirect =
-    new URLSearchParams(location.search).get("redirect") ?? "/"
+  const redirect = new URLSearchParams(location.search).get("redirect") ?? "/"
 
   React.useEffect(() => {
     return () => {
@@ -142,7 +141,9 @@ export function RegisterPage() {
   return (
     <AuthLayout>
       <div className="mb-8">
-        <p className="mb-2 text-sm font-semibold text-primary">Step {step} of 2</p>
+        <p className="mb-2 text-sm font-semibold text-primary">
+          Step {step} of 2
+        </p>
         <h1 className="text-3xl font-bold tracking-tight">
           {step === 1 ? "Create your account" : "Make it yours"}
         </h1>

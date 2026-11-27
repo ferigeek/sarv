@@ -70,9 +70,7 @@ export function ThemeProvider({
   React.useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (event.storageArea === localStorage && event.key === storageKey) {
-        setThemeState(
-          isTheme(event.newValue) ? event.newValue : defaultTheme
-        )
+        setThemeState(isTheme(event.newValue) ? event.newValue : defaultTheme)
       }
     }
 

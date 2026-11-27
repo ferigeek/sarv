@@ -79,7 +79,8 @@ export async function apiRequest<T>(
       body,
     })
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error
+    if (error instanceof DOMException && error.name === "AbortError")
+      throw error
     throw new ApiError(0, "Network error", "Could not reach Sarv.")
   }
 
@@ -91,7 +92,10 @@ export async function apiRequest<T>(
       // Spring Security authentication failures can have an empty body.
     }
 
-    if (response.status === 401 || (response.status === 403 && !isProblemBody(payload))) {
+    if (
+      response.status === 401 ||
+      (response.status === 403 && !isProblemBody(payload))
+    ) {
       expireSession()
     }
 
@@ -113,9 +117,11 @@ export async function apiRequest<T>(
 
   if (response.status === 204) return undefined as T
   const contentType = response.headers.get("content-type") ?? ""
-  return (contentType.includes("application/json")
-    ? await response.json()
-    : await response.text()) as T
+  return (
+    contentType.includes("application/json")
+      ? await response.json()
+      : await response.text()
+  ) as T
 }
 
 export function jsonBody(value: unknown): string {

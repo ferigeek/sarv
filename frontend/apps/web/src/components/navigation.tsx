@@ -16,7 +16,7 @@ import { cn } from "@workspace/ui/lib/utils"
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cn(
-    "group flex h-12 items-center gap-4 rounded-full px-3 text-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "group flex h-12 items-center gap-4 rounded-full px-3 text-lg text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
     isActive && "font-bold"
   )
 }
@@ -64,13 +64,13 @@ export function LeftNavigation({
     location.pathname.startsWith("/following")
 
   return (
-    <aside className="sticky top-0 flex h-dvh flex-col px-2 pb-4 pt-3 xl:px-3">
+    <aside className="sticky top-0 flex h-dvh flex-col px-2 pt-3 pb-4 xl:px-3">
       <div className="mb-4 flex h-12 items-center px-2">
         <span className="xl:hidden">
           <NavLink
             to="/"
             aria-label="Sarv home"
-            className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <img
               src="/icons/icon_sarv_32.png"
@@ -110,7 +110,9 @@ export function LeftNavigation({
             strokeWidth={profileActive ? 2.3 : 1.7}
             className="shrink-0"
           />
-          <span className={cn("hidden xl:inline", profileActive && "font-bold")}>
+          <span
+            className={cn("hidden xl:inline", profileActive && "font-bold")}
+          >
             Profile
           </span>
         </NavLink>
@@ -221,7 +223,7 @@ export function SearchTrigger({ onSearch }: { onSearch: () => void }) {
     <button
       type="button"
       onClick={onSearch}
-      className="flex h-11 w-full items-center gap-3 rounded-full bg-muted px-4 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex h-11 w-full items-center gap-3 rounded-full bg-muted px-4 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/75 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <HugeiconsIcon icon={Search01Icon} size={19} />
       Search Sarv

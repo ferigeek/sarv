@@ -30,7 +30,8 @@ export function uploadMedia(
     }
 
     request.onerror = () => reject(new Error("Media upload failed."))
-    request.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"))
+    request.onabort = () =>
+      reject(new DOMException("Upload cancelled", "AbortError"))
     request.onload = () => {
       if (request.status >= 200 && request.status < 300) {
         try {

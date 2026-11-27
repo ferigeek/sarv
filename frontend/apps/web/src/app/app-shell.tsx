@@ -56,7 +56,9 @@ export function AppShell() {
                   className="size-10"
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold">{user.displayName}</p>
+                  <p className="truncate text-sm font-bold">
+                    {user.displayName}
+                  </p>
                   <p className="truncate text-xs text-muted-foreground">
                     @{user.username}
                   </p>

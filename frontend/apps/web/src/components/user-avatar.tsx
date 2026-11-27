@@ -1,5 +1,9 @@
 import { useMediaUrl } from "@/hooks/use-media-url"
-import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar"
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@workspace/ui/components/avatar"
 import { cn } from "@workspace/ui/lib/utils"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { UserIcon } from "@hugeicons/core-free-icons"
@@ -23,7 +27,10 @@ export function UserAvatar({
   return (
     <Avatar size={size} className={cn("bg-muted", className)}>
       {url ? <AvatarImage src={url} alt="" /> : null}
-      <AvatarFallback aria-hidden="true" className="bg-muted text-muted-foreground">
+      <AvatarFallback
+        aria-hidden="true"
+        className="bg-muted text-muted-foreground"
+      >
         {initial || <HugeiconsIcon icon={UserIcon} size={18} />}
       </AvatarFallback>
     </Avatar>

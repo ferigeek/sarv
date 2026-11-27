@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   Comment01Icon,
-  FavouriteIcon,
   Loading03Icon,
   RepeatIcon,
   Share01Icon,
@@ -14,11 +13,7 @@ import {
 
 import { getPost, getPostAuthor } from "@/api/posts"
 import { repostPost } from "@/api/posts"
-import {
-  addReaction,
-  getReaction,
-  removeReaction,
-} from "@/api/reactions"
+import { addReaction, getReaction, removeReaction } from "@/api/reactions"
 import { useAuth } from "@/auth/auth-context"
 import { ComposeDialog } from "@/components/compose-dialog"
 import { InlineError } from "@/components/feedback"
@@ -51,9 +46,7 @@ type PostCardProps = {
 
 function QuotePreview({ postId }: { postId: number }) {
   const [post, setPost] = React.useState<Post | null>(null)
-  const [author, setAuthor] = React.useState<UserSummaryResponse | null>(
-    null
-  )
+  const [author, setAuthor] = React.useState<UserSummaryResponse | null>(null)
   const [missing, setMissing] = React.useState(false)
 
   React.useEffect(() => {
@@ -97,7 +90,11 @@ function QuotePreview({ postId }: { postId: number }) {
   if (!post) {
     return (
       <div className="mt-3 flex items-center gap-2 rounded-xl border p-4 text-sm text-muted-foreground">
-        <HugeiconsIcon icon={Loading03Icon} size={16} className="animate-spin" />
+        <HugeiconsIcon
+          icon={Loading03Icon}
+          size={16}
+          className="animate-spin"
+        />
         Loading original post…
       </div>
     )
@@ -127,11 +124,13 @@ function QuotePreview({ postId }: { postId: number }) {
         </time>
       </div>
       {post.content && (
-        <p className="mt-2 line-clamp-5 whitespace-pre-wrap text-sm leading-relaxed">
+        <p className="mt-2 line-clamp-5 text-sm leading-relaxed whitespace-pre-wrap">
           {post.content}
         </p>
       )}
-      {post.mediaId && <PostMedia mediaId={post.mediaId} compact className="mt-3" />}
+      {post.mediaId && (
+        <PostMedia mediaId={post.mediaId} compact className="mt-3" />
+      )}
     </Link>
   )
 }
@@ -186,13 +185,15 @@ function Stat({
 function ActionButton({
   icon,
   label,
+  ariaLabel,
   active,
   disabled,
   onClick,
   className,
 }: {
   icon: React.ComponentProps<typeof HugeiconsIcon>["icon"]
-  label: string
+  label?: string
+  ariaLabel: string
   active?: boolean
   disabled?: boolean
   onClick: () => void
@@ -201,18 +202,18 @@ function ActionButton({
   return (
     <button
       type="button"
-      aria-label={label}
+      aria-label={ariaLabel}
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+        "inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50",
         active && "text-primary",
         className
       )}
     >
       <HugeiconsIcon icon={icon} size={17} strokeWidth={active ? 2.4 : 1.8} />
-      <span>{label}</span>
+      {label && <span>{label}</span>}
     </button>
   )
 }
@@ -351,7 +352,7 @@ export function PostCard({
       <div className="flex gap-3">
         <Link
           to={`/profile/${post.userId}`}
-          className="h-fit rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-fit rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           aria-label={`View ${authorName}'s profile`}
         >
           <UserAvatar
@@ -391,21 +392,19 @@ export function PostCard({
 
           {showContent &&
             (detailed ? (
-              <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed">
+              <p className="mt-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
                 {post.content}
               </p>
             ) : (
               <Link
                 to={`/post/${post.id}`}
-                className="mt-1 block whitespace-pre-wrap break-words text-[15px] leading-relaxed outline-none focus-visible:underline"
+                className="mt-1 block text-[15px] leading-relaxed break-words whitespace-pre-wrap outline-none focus-visible:underline"
               >
                 {post.content}
               </Link>
             ))}
 
-          {post.repostOfId && (
-            <QuotePreview postId={post.repostOfId} />
-          )}
+          {post.repostOfId && <QuotePreview postId={post.repostOfId} />}
 
           {post.mediaId && (
             <div className="mt-3">
@@ -413,17 +412,13 @@ export function PostCard({
             </div>
           )}
 
-          <div className="mt-3 flex max-w-md items-center justify-between gap-1">
+          <div className="mt-3 flex max-w-md flex-wrap items-center justify-between gap-1">
             <Stat icon={ViewIcon} value={post.viewCount} label="views" />
-            <Stat
-              icon={Comment01Icon}
-              value={post.commentCount}
-              label="comments"
-            />
 
             <ActionButton
               icon={ThumbsUpIcon}
               label={formatCount(likeCount)}
+              ariaLabel="Like"
               active={reaction === 1}
               disabled={!canInteract || reacting}
               onClick={() => void react(1)}
@@ -432,6 +427,7 @@ export function PostCard({
             <ActionButton
               icon={ThumbsDownIcon}
               label={formatCount(dislikeCount)}
+              ariaLabel="Dislike"
               active={reaction === -1}
               disabled={!canInteract || reacting}
               onClick={() => void react(-1)}
@@ -439,21 +435,22 @@ export function PostCard({
 
             <ActionButton
               icon={RepeatIcon}
-              label="Repost"
+              ariaLabel="Repost"
               disabled={!canInteract}
               onClick={() => setShowRepost(true)}
               className="hover:bg-emerald-500/10 hover:text-emerald-500"
             />
             <ActionButton
               icon={Share01Icon}
-              label="Quote"
+              ariaLabel="Quote post"
               disabled={!canInteract}
               onClick={() => setShowQuote(true)}
             />
             {!detailed && (
               <ActionButton
-                icon={FavouriteIcon}
-                label="Reply"
+                icon={Comment01Icon}
+                label={formatCount(post.commentCount)}
+                ariaLabel="Reply"
                 disabled={!canInteract}
                 onClick={() => navigate(`/post/${post.id}`)}
                 className="hover:bg-pink-500/10 hover:text-pink-500"
@@ -463,8 +460,14 @@ export function PostCard({
         </div>
       </div>
 
-      <Dialog open={showRepost} onOpenChange={(open) => !reposting && setShowRepost(open)}>
-        <DialogContent showCloseButton={false} className="rounded-2xl sm:max-w-md">
+      <Dialog
+        open={showRepost}
+        onOpenChange={(open) => !reposting && setShowRepost(open)}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="rounded-2xl sm:max-w-md"
+        >
           <DialogTitle>Repost this post?</DialogTitle>
           <DialogDescription>
             It will appear in your followers&apos; feeds as a repost.

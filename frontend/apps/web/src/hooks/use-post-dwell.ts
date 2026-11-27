@@ -23,8 +23,7 @@ export function usePostDwell(
 
   React.useEffect(() => {
     enabledRef.current = enabled
-    postIdRef.current = postId
-  }, [enabled, postId])
+  }, [enabled])
 
   const pause = React.useCallback(() => {
     if (startedAtRef.current !== null) {
@@ -112,6 +111,11 @@ export function usePostDwell(
   }, [flush])
 
   React.useEffect(() => {
+    if (postIdRef.current !== postId) {
+      flush()
+      postIdRef.current = postId
+    }
+
     pause()
     accumulatedRef.current = 0
     visibleRef.current = false
@@ -126,7 +130,7 @@ export function usePostDwell(
       }
     })
     return () => cancelAnimationFrame(frame)
-  }, [postId, target, pause, start])
+  }, [postId, target, pause, start, flush])
 
   return {
     ref: (node: HTMLElement | null) => setTarget(node),

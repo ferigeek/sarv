@@ -53,16 +53,18 @@ export function PostDetailPage() {
     setLoading(true)
     setError("")
     setPost(null)
-    getPost(postId).then(
-      (result) => {
-        if (active) setPost(result)
-      },
-      (caught) => {
-        if (active) setError(errorMessage(caught, "Couldn’t load this post."))
-      }
-    ).finally(() => {
-      if (active) setLoading(false)
-    })
+    getPost(postId)
+      .then(
+        (result) => {
+          if (active) setPost(result)
+        },
+        (caught) => {
+          if (active) setError(errorMessage(caught, "Couldn’t load this post."))
+        }
+      )
+      .finally(() => {
+        if (active) setLoading(false)
+      })
 
     return () => {
       active = false
@@ -119,7 +121,12 @@ export function PostDetailPage() {
         <PageHeader
           title="Post"
           back={
-            <Button variant="ghost" size="icon" className="rounded-full" onClick={goBack}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              onClick={goBack}
+            >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
             </Button>
           }
@@ -135,7 +142,12 @@ export function PostDetailPage() {
         <PageHeader
           title="Post"
           back={
-            <Button variant="ghost" size="icon" className="rounded-full" onClick={goBack}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              onClick={goBack}
+            >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
             </Button>
           }
@@ -153,7 +165,12 @@ export function PostDetailPage() {
       <PageHeader
         title="Post"
         back={
-          <Button variant="ghost" size="icon" className="rounded-full" onClick={goBack}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="rounded-full"
+            onClick={goBack}
+          >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
             <span className="sr-only">Back</span>
           </Button>
@@ -175,7 +192,11 @@ export function PostDetailPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 border-b" role="tablist" aria-label="Sort replies">
+      <div
+        className="grid grid-cols-2 border-b"
+        role="tablist"
+        aria-label="Sort replies"
+      >
         {(
           [
             ["NEWEST", "Newest"],

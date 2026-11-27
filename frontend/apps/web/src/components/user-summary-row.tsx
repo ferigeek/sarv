@@ -22,7 +22,7 @@ export function UserSummaryRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <UserAvatar
           profilePictureId={user.profilePictureId}
@@ -53,7 +53,6 @@ export function UserSummaryRow({
           {busy ? "…" : isFollowing ? "Following" : "Follow"}
         </Button>
       )}
-
     </div>
   )
 }

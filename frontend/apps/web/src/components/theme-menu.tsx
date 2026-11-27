@@ -44,14 +44,24 @@ export function ThemeMenu({ compact = false }: { compact?: boolean }) {
         }
       >
         <HugeiconsIcon
-          icon={theme === "dark" ? Moon02Icon : theme === "light" ? Sun03Icon : ComputerIcon}
+          icon={
+            theme === "dark"
+              ? Moon02Icon
+              : theme === "light"
+                ? Sun03Icon
+                : ComputerIcon
+          }
           size={22}
           strokeWidth={1.7}
         />
         {!compact && <span className="font-medium">Theme</span>}
         <span className="sr-only">Change color theme</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side={compact ? "right" : "top"} className="w-48">
+      <DropdownMenuContent
+        align="start"
+        side={compact ? "right" : "top"}
+        className="w-48"
+      >
         {options.map((option) => (
           <DropdownMenuItem
             key={option.value}
@@ -61,7 +71,11 @@ export function ThemeMenu({ compact = false }: { compact?: boolean }) {
             <HugeiconsIcon icon={option.icon} size={17} strokeWidth={1.8} />
             <span>{option.label}</span>
             {theme === option.value && (
-              <HugeiconsIcon icon={Tick02Icon} size={16} className="ml-auto text-primary" />
+              <HugeiconsIcon
+                icon={Tick02Icon}
+                size={16}
+                className="ml-auto text-primary"
+              />
             )}
           </DropdownMenuItem>
         ))}

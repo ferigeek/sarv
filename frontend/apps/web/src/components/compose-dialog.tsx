@@ -274,7 +274,7 @@ export function ComposeDialog({
                       @{originalAuthor?.username ?? `user${original.userId}`}
                     </span>
                   </p>
-                  <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-sm text-muted-foreground">
+                  <p className="mt-1 line-clamp-4 text-sm whitespace-pre-wrap text-muted-foreground">
                     {original.content || "(no text)"}
                   </p>
                 </>
@@ -305,7 +305,7 @@ export function ComposeDialog({
                 type="button"
                 variant="secondary"
                 size="icon-sm"
-                className="absolute right-2 top-2 rounded-full bg-background/90 shadow-sm backdrop-blur"
+                className="absolute top-2 right-2 rounded-full bg-background/90 shadow-sm backdrop-blur"
                 onClick={clearFile}
                 disabled={publishing}
                 aria-label="Remove attachment"
@@ -325,7 +325,11 @@ export function ComposeDialog({
             </div>
           )}
 
-          {error && <div className="mt-3"><InlineError message={error} /></div>}
+          {error && (
+            <div className="mt-3">
+              <InlineError message={error} />
+            </div>
+          )}
 
           {file && !uploading && mediaId === null && (
             <Button

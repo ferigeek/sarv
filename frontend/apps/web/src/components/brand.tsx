@@ -14,7 +14,9 @@ export function Brand({ size = 32 }: { size?: number }) {
         height={size}
         className="rounded-[22%]"
       />
-      <span className="text-xl font-bold tracking-tight text-foreground">Sarv</span>
+      <span className="text-xl font-bold tracking-tight text-foreground">
+        Sarv
+      </span>
     </Link>
   )
 }

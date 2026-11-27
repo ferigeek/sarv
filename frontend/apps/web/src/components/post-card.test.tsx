@@ -1,0 +1,140 @@
+import { render, screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { MemoryRouter } from "react-router"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { PostCard } from "@/components/post-card"
+import type { PostResponse } from "@/types/api"
+
+const apiMocks = vi.hoisted(() => ({
+  getAuthor: vi.fn(),
+  getPost: vi.fn(),
+  getReaction: vi.fn(),
+  addReaction: vi.fn(),
+  removeReaction: vi.fn(),
+  repost: vi.fn(),
+  createPost: vi.fn(),
+  quotePost: vi.fn(),
+}))
+
+vi.mock("@/api/posts", () => ({
+  getPost: apiMocks.getPost,
+  getPostAuthor: apiMocks.getAuthor,
+  repostPost: apiMocks.repost,
+  createPost: apiMocks.createPost,
+  quotePost: apiMocks.quotePost,
+}))
+
+vi.mock("@/api/reactions", () => ({
+  getReaction: apiMocks.getReaction,
+  addReaction: apiMocks.addReaction,
+  removeReaction: apiMocks.removeReaction,
+}))
+
+vi.mock("@/auth/auth-context", () => ({
+  useAuth: () => ({
+    user: {
+      id: 1,
+      username: "feri",
+      displayName: "Feri",
+      profilePictureId: null,
+    },
+  }),
+}))
+
+const post: PostResponse = {
+  id: 7,
+  userId: 2,
+  postCategory: "NORMAL",
+  content: "A thoughtful post about building reliable software.",
+  createdAt: "2026-11-27T10:00:00Z",
+  updatedAt: null,
+  mediaId: null,
+  repostOfId: null,
+  parentId: null,
+  viewCount: 12,
+  likeCount: 4,
+  dislikeCount: 1,
+  commentCount: 3,
+}
+
+function renderCard() {
+  return render(
+    <MemoryRouter>
+      <PostCard post={post} />
+    </MemoryRouter>
+  )
+}
+
+describe("post card", () => {
+  beforeEach(() => {
+    apiMocks.getAuthor.mockResolvedValue({
+      id: 2,
+      username: "writer",
+      displayName: "Sara Writer",
+      profilePictureId: null,
+    })
+    apiMocks.getReaction.mockResolvedValue({
+      likeCount: 4,
+      dislikeCount: 1,
+      userReaction: 0,
+    })
+  })
+
+  it("shows the author, content, and engagement counts", async () => {
+    renderCard()
+
+    expect(
+      screen.getByText("A thoughtful post about building reliable software.")
+    ).toBeInTheDocument()
+    expect(await screen.findByText("Sara Writer")).toBeInTheDocument()
+    expect(screen.getByText("@writer")).toBeInTheDocument()
+    expect(screen.getByText("12")).toBeInTheDocument()
+    expect(screen.getByText("3")).toBeInTheDocument()
+  })
+
+  it("adds and removes a like using server counts", async () => {
+    const user = userEvent.setup()
+    apiMocks.addReaction.mockResolvedValue({
+      likeCount: 5,
+      dislikeCount: 1,
+      userReaction: 1,
+    })
+    apiMocks.removeReaction.mockResolvedValue(undefined)
+
+    renderCard()
+    await waitFor(() => expect(apiMocks.getReaction).toHaveBeenCalled())
+
+    const likeButton = screen.getByRole("button", { name: "Like" })
+    await user.click(likeButton)
+
+    await waitFor(() =>
+      expect(likeButton).toHaveAttribute("aria-pressed", "true")
+    )
+    expect(apiMocks.addReaction).toHaveBeenCalledWith(7, 1)
+    expect(within(likeButton).getByText("5")).toBeInTheDocument()
+
+    await user.click(likeButton)
+    expect(apiMocks.removeReaction).toHaveBeenCalledWith(7)
+    await waitFor(() =>
+      expect(within(likeButton).getByText("4")).toBeInTheDocument()
+    )
+  })
+
+  it("confirms before creating a repost", async () => {
+    const user = userEvent.setup()
+    apiMocks.repost.mockResolvedValue({
+      ...post,
+      id: 99,
+      postCategory: "REPOST",
+    })
+    renderCard()
+
+    await user.click(screen.getByRole("button", { name: "Repost" }))
+    const dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByText("Repost this post?")).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole("button", { name: "Repost" }))
+    await waitFor(() => expect(apiMocks.repost).toHaveBeenCalledWith(7))
+  })
+})

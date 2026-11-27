@@ -16,7 +16,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       <section className="relative hidden overflow-hidden border-r bg-sidebar p-12 lg:flex lg:flex-col lg:justify-between">
         <Brand size={38} />
         <div className="max-w-lg">
-          <p className="text-5xl font-bold leading-[1.05] tracking-[-0.045em] text-balance">
+          <p className="text-5xl leading-[1.05] font-bold tracking-[-0.045em] text-balance">
             A place for ideas worth sharing.
           </p>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
@@ -29,7 +29,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         </p>
         <div
           aria-hidden="true"
-          className="absolute -right-40 top-1/4 size-[34rem] rounded-full bg-primary/10 blur-3xl"
+          className="absolute top-1/4 -right-40 size-[34rem] rounded-full bg-primary/10 blur-3xl"
         />
       </section>
 

@@ -123,9 +123,7 @@ export function FollowListPage({ kind }: FollowListPageProps) {
         return next
       })
       if (wasFollowing && isOwnList && kind === "following") {
-        setUsers((current) =>
-          current.filter((entry) => entry.id !== person.id)
-        )
+        setUsers((current) => current.filter((entry) => entry.id !== person.id))
       }
     } catch (caught) {
       setActionError(errorMessage(caught, "Couldn’t update follow status."))
@@ -154,18 +152,23 @@ export function FollowListPage({ kind }: FollowListPageProps) {
         }
       />
 
-      {actionError && <div className="p-3"><InlineError message={actionError} /></div>}
+      {actionError && (
+        <div className="p-3">
+          <InlineError message={actionError} />
+        </div>
+      )}
 
       {loading && users.length === 0 ? (
         <PostSkeletons count={5} />
       ) : error && users.length === 0 ? (
-        <ErrorState
-          message={error}
-          onRetry={() => navigate(0)}
-        />
+        <ErrorState message={error} onRetry={() => navigate(0)} />
       ) : users.length === 0 ? (
         <EmptyState
-          title={kind === "followers" ? "No followers yet" : "Not following anyone yet"}
+          title={
+            kind === "followers"
+              ? "No followers yet"
+              : "Not following anyone yet"
+          }
           description={
             kind === "followers"
               ? "When people follow this profile, they’ll appear here."
@@ -186,7 +189,11 @@ export function FollowListPage({ kind }: FollowListPageProps) {
             />
           ))}
           {error && (
-            <ErrorState message={error} onRetry={() => void loadMore()} compact />
+            <ErrorState
+              message={error}
+              onRetry={() => void loadMore()}
+              compact
+            />
           )}
           {hasMore && (
             <div className="flex justify-center p-5">

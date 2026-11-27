@@ -19,7 +19,11 @@ import { cn } from "@workspace/ui/lib/utils"
 
 type ReactionTab = "liked" | "disliked" | "all"
 
-const tabs: Array<{ value: ReactionTab; label: string; filter: ReactionFilter }> = [
+const tabs: Array<{
+  value: ReactionTab
+  label: string
+  filter: ReactionFilter
+}> = [
   { value: "liked", label: "Liked", filter: "LIKE" },
   { value: "disliked", label: "Disliked", filter: "DISLIKE" },
   { value: "all", label: "All", filter: "ALL" },
@@ -47,24 +51,26 @@ export function ReactedPostsPage() {
     const requestId = ++sequence.current
     setLoading(true)
     setError("")
-    getReactedPosts(user.id, filter, { page: 0, size: 20 }).then(
-      (result) => {
-        if (sequence.current !== requestId) return
-        setPosts(result.content)
-        setPage(result.page.number)
-        setHasMore(
-          result.content.length > 0 &&
-            result.page.number + 1 < result.page.totalPages
-        )
-      },
-      (caught) => {
-        if (sequence.current !== requestId) return
-        setError(errorMessage(caught, "Couldn’t load your reactions."))
-        setPosts([])
-      }
-    ).finally(() => {
-      if (sequence.current === requestId) setLoading(false)
-    })
+    getReactedPosts(user.id, filter, { page: 0, size: 20 })
+      .then(
+        (result) => {
+          if (sequence.current !== requestId) return
+          setPosts(result.content)
+          setPage(result.page.number)
+          setHasMore(
+            result.content.length > 0 &&
+              result.page.number + 1 < result.page.totalPages
+          )
+        },
+        (caught) => {
+          if (sequence.current !== requestId) return
+          setError(errorMessage(caught, "Couldn’t load your reactions."))
+          setPosts([])
+        }
+      )
+      .finally(() => {
+        if (sequence.current === requestId) setLoading(false)
+      })
   }, [user, filter, reloadToken])
 
   async function loadMore() {
@@ -118,7 +124,11 @@ export function ReactedPostsPage() {
         }
       />
 
-      <div className="grid grid-cols-3 border-b" role="tablist" aria-label="Reaction type">
+      <div
+        className="grid grid-cols-3 border-b"
+        role="tablist"
+        aria-label="Reaction type"
+      >
         {tabs.map((item) => (
           <button
             key={item.value}
@@ -158,7 +168,11 @@ export function ReactedPostsPage() {
             />
           ))}
           {error && (
-            <ErrorState message={error} onRetry={() => void loadMore()} compact />
+            <ErrorState
+              message={error}
+              onRetry={() => void loadMore()}
+              compact
+            />
           )}
           {hasMore && (
             <div className="flex justify-center p-5">
