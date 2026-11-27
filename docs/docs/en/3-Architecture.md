@@ -27,7 +27,8 @@ graph TD
     subgraph System Boundary
         Backend(Core Backend / Spring Boot)
         Recommender(Recommendation Service / Python)
-        Analytics(Analytics Subsystem / Python)
+        Analytics(Analytics API / Python)
+        AnalyticsUI(Analytics Dashboard / React)
         Postgres[(PostgreSQL Database)]
     end
 
@@ -37,6 +38,7 @@ graph TD
     Backend -- Binary Read/Write --> LocalFileStorage
     Recommender -- SQL --> Postgres
     Analytics -- SQL read-only --> Postgres
+    AnalyticsUI -- HTTP REST --> Analytics
 
     Backend -- HTTP REST --> Recommender
     Backend -. Metrics - planned .-> Monitoring

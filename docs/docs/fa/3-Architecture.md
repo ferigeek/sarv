@@ -27,7 +27,8 @@ graph TD
     subgraph مرز سرور سیستم
         Backend(هسته مرکزی / Spring Boot)
         Recommender(موتور رتبه‌بندی / Python)
-        Analytics(بخش تحلیل داده / Python)
+        Analytics(API تحلیل داده / Python)
+        AnalyticsUI(داشبورد تحلیل داده / React)
         Postgres[(پایگاه داده / PostgreSQL)]
     end
 
@@ -37,6 +38,7 @@ graph TD
     Backend -- Binary Read/Write --> LocalFileStorage
     Recommender -- SQL --> Postgres
     Analytics -- SQL read-only --> Postgres
+    AnalyticsUI -- HTTP REST --> Analytics
 
     Backend -- HTTP REST --> Recommender
     Backend -. Metrics - برنامه‌ریزی‌شده .-> Monitoring

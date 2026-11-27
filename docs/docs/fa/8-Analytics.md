@@ -109,8 +109,12 @@ curl "http://localhost:8001/api/analytics/activity?interval=1h" \
 **داکر:**
 
 ```bash
-docker compose up --build analytics_api
+docker compose up --build analytics_api analytics_ui
 ```
+
+داشبورد در `http://localhost:3002` ارائه می‌شود و درخواست‌های `/api` و
+`/health` را به API پروکسی می‌کند؛ بنابراین در محیط واقعی هر دو با یک
+مبدأ (same-origin) اجرا می‌شوند.
 
 روی volume تازه، PostgreSQL پایگاه داده `sarv_analytics` را با اسکریپت
 `docker/postgres/init/01-create-analytics-db.sql` می‌سازد. volumeهای موجود
@@ -118,6 +122,49 @@ docker compose up --build analytics_api
 
 ```bash
 docker compose exec postgres psql -U postgres -c 'CREATE DATABASE sarv_analytics;'
+```
+
+---
+
+## داشبورد
+
+داشبورد تحلیل داده یک برنامه تک‌صفحه‌ای React در مسیر
+`intelligence/analytics/analytics-ui` است و با React 19، Ant Design 6،
+`@ant-design/plots`، `react-router` و `dayjs` ساخته شده است.
+
+امکانات:
+
+- **تم روشن، تیره و سیستم.** پیش‌فرض از سیستم‌عامل پیروی می‌کند؛ انتخاب
+  صریح کاربر ذخیره می‌شود و یک اسکریپت ابتدایی از فلاش روشن-به-تیره در
+  اولین بارگذاری جلوگیری می‌کند.
+- **مسیرها** برای نمای کلی، فعالیت، تفکیک رویدادها، تعامل، ساعات اوج، زمان
+  مشاهده و پرکارترین کاربران.
+- **فیلترهای مشترک گزارش** در هدر: بازه‌های ۲۴ ساعته، ۷ روزه، ۳۰ روزه و
+  دلخواه، انتخاب interval و بارگذاری مجدد دستی. فیلترها در URL نگهداری
+  می‌شوند و سقف ۱۰۰۰ باکتی API را اعتبارسنجی می‌کنند.
+- **احراز هویت JWT** با صفحات ورود و ثبت‌نام، توکن ذخیره‌شده و خروج خودکار
+  هنگام انقضای توکن.
+- حالت‌های بارگذاری، خالی و خطا به‌صورت مستقل برای هر گزارش با امکان تلاش
+  مجدد.
+
+اجرای محلی:
+
+```bash
+cd intelligence/analytics/analytics-ui
+npm ci
+npm run dev
+```
+
+سرور توسعه Vite درخواست‌های `/api` و `/health` را به
+`http://localhost:8001` پروکسی می‌کند؛ بنابراین API باید در حال اجرا باشد.
+به `http://localhost:5173` مراجعه کنید.
+
+بررسی‌ها:
+
+```bash
+npm run lint
+node --test       # تست‌های واحد قالب‌بندی و تبدیل‌های نمودار
+npm run build
 ```
 
 ---
@@ -387,5 +434,6 @@ uv run python -m unittest discover -s tests -v
   کاربران پیاده‌سازی شده‌اند.
 - احراز هویت: پیاده‌سازی شده (ثبت‌نام باز، توکن Bearer JWT).
 - مایگریشن‌ها: برای حساب‌های داشبورد پیاده‌سازی شده‌اند.
-- استقرار: Dockerfile و سرویس Compose پیاده‌سازی شده‌اند.
-- رابط کاربری: پروژه جداگانه `analytics-ui`؛ بخشی از این سرویس نیست.
+- استقرار: Dockerfile و سرویس‌های Compose برای API و داشبورد پیاده‌سازی
+  شده‌اند.
+- رابط کاربری: به‌صورت داشبورد React در `analytics-ui` پیاده‌سازی شده است.

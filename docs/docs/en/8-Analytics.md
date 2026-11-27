@@ -108,8 +108,11 @@ curl "http://localhost:8001/api/analytics/activity?interval=1h" \
 **Docker:**
 
 ```bash
-docker compose up --build analytics_api
+docker compose up --build analytics_api analytics_ui
 ```
+
+The dashboard is served at `http://localhost:3002` and proxies `/api` and
+`/health` to the API, so both run same-origin in production.
 
 On a fresh Compose volume, PostgreSQL creates `sarv_analytics` through
 `docker/postgres/init/01-create-analytics-db.sql`. Existing volumes do not run
@@ -117,6 +120,47 @@ init scripts; create it once manually:
 
 ```bash
 docker compose exec postgres psql -U postgres -c 'CREATE DATABASE sarv_analytics;'
+```
+
+---
+
+## Dashboard
+
+The analytics dashboard is a React single-page application in
+`intelligence/analytics/analytics-ui`, built with React 19, Ant Design 6,
+`@ant-design/plots`, `react-router`, and `dayjs`.
+
+Features:
+
+- **Light, dark, and system themes.** The default follows the operating
+  system; an explicit choice is persisted and a bootstrap script prevents a
+  light-to-dark flash on first paint.
+- **Routes** for overview, activity, event breakdown, engagement, peak hours,
+  viewing time, and most-active users.
+- **Shared report filters** in the header: 24-hour, 7-day, 30-day, and custom
+  ranges, an interval selector, and manual refresh. Filters live in the URL
+  and validate the API's 1000-bucket limit.
+- **JWT authentication** with login and registration screens, persisted
+  tokens, and automatic sign-out on token expiry.
+- Independent loading, empty, and error states per report with retry.
+
+Local development:
+
+```bash
+cd intelligence/analytics/analytics-ui
+npm ci
+npm run dev
+```
+
+The Vite dev server proxies `/api` and `/health` to `http://localhost:8001`,
+so the API must be running. Visit `http://localhost:5173`.
+
+Checks:
+
+```bash
+npm run lint
+node --test       # unit tests for formatting and chart helpers
+npm run build
 ```
 
 ---
@@ -385,5 +429,6 @@ Coverage includes:
   time, and most-active users.
 - Authentication: implemented (open registration, JWT bearer tokens).
 - Migrations: implemented for dashboard accounts.
-- Deployment: Dockerfile and Compose service implemented.
-- UI: separate `analytics-ui` project; not part of this service.
+- Deployment: Dockerfile and Compose services implemented for both the API
+  and the dashboard.
+- UI: implemented as the `analytics-ui` React dashboard.
