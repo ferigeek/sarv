@@ -1,4 +1,4 @@
-name: Frontend Tests
+name: Frontend Checks
 
 on:
   push:
@@ -15,8 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  frontend-tests:
-    name: Frontend tests
+  frontend-checks:
+    name: Frontend checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -33,6 +33,26 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Run frontend tests
+      - name: Lint
         working-directory: frontend
-        run: npm run test:unit -- --run
+        run: npm run lint
+
+      - name: Typecheck
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Unit and component tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        working-directory: frontend
+        run: npm run test:e2e
