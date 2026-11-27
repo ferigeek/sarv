@@ -71,6 +71,24 @@ services:
     restart: unless-stopped
 
 
+  analytics_ui:
+    build:
+      context: ./intelligence/analytics/analytics-ui
+      dockerfile: Dockerfile
+    ports:
+      - "3002:80"
+    depends_on:
+      analytics_api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+
   recommendation:
     build:
       context: ./intelligence/recommendation
