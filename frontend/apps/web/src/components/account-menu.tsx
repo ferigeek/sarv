@@ -35,6 +35,8 @@ const themeOptions: Array<{
   { value: "system", label: "System", icon: ComputerIcon },
 ]
 
+const menuItemClass = "min-h-11 cursor-pointer rounded-lg sm:min-h-0"
+
 export function AccountMenu({ compact = false }: { compact?: boolean }) {
   const { user, logout } = useAuth()
   const { theme, setTheme } = useTheme()
@@ -85,14 +87,14 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
             </span>
           </DropdownMenuLabel>
           <DropdownMenuItem
-            className="cursor-pointer rounded-lg"
+            className={menuItemClass}
             onClick={() => navigate("/profile")}
           >
             <HugeiconsIcon icon={UserCircleIcon} size={18} />
             Profile
           </DropdownMenuItem>
           <DropdownMenuItem
-            className="cursor-pointer rounded-lg"
+            className={menuItemClass}
             onClick={() => navigate("/liked")}
           >
             <HugeiconsIcon icon={FavouriteIcon} size={18} />
@@ -105,7 +107,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
           {themeOptions.map((option) => (
             <DropdownMenuItem
               key={option.value}
-              className="cursor-pointer rounded-lg"
+              className={menuItemClass}
               onClick={() => setTheme(option.value)}
             >
               <HugeiconsIcon icon={option.icon} size={17} />
@@ -123,7 +125,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
-          className="cursor-pointer rounded-lg"
+          className={menuItemClass}
           onClick={() => {
             logout()
             navigate("/login", { replace: true })

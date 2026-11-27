@@ -143,7 +143,7 @@ export function FollowListPage({ kind }: FollowListPageProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="rounded-full"
+            className="size-11 rounded-full sm:size-9"
             onClick={() => navigate(-1)}
           >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -199,7 +199,7 @@ export function FollowListPage({ kind }: FollowListPageProps) {
             <div className="flex justify-center p-5">
               <Button
                 variant="outline"
-                className="rounded-full"
+                className="h-11 rounded-full sm:h-9"
                 disabled={loading}
                 onClick={() => void loadMore()}
               >

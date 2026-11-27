@@ -41,7 +41,7 @@ export function AppShell() {
           />
         </div>
 
-        <main className="min-h-[calc(100dvh-3.5rem)] min-w-0 border-x bg-background pb-20 md:min-h-dvh md:pb-0">
+        <main className="min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] min-w-0 border-x bg-background pb-[calc(5rem+env(safe-area-inset-bottom))] md:min-h-dvh md:pb-0">
           <Outlet context={outletContext} />
         </main>
 

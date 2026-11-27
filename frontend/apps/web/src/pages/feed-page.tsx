@@ -127,7 +127,7 @@ export function FeedPage() {
 
   return (
     <section aria-label="Home feed">
-      <div className="sticky top-14 z-20 border-b bg-background/88 backdrop-blur-xl md:top-0">
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 border-b bg-background/88 backdrop-blur-xl md:top-0">
         <div className="hidden h-14 items-center px-4 md:flex">
           <h1 className="text-xl font-bold tracking-tight">Home</h1>
         </div>
@@ -161,7 +161,7 @@ export function FeedPage() {
       <button
         type="button"
         onClick={openComposer}
-        className="flex w-full items-center gap-3 border-b px-4 py-3 text-left transition-colors hover:bg-muted/25"
+        className="flex w-full items-center gap-3 border-b px-4 py-3 text-start transition-colors hover:bg-muted/25"
       >
         {user && (
           <UserAvatar
@@ -170,7 +170,7 @@ export function FeedPage() {
             className="size-10 shrink-0"
           />
         )}
-        <span className="flex-1 text-lg text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate text-base text-muted-foreground sm:text-lg">
           What&apos;s happening?
         </span>
         <span className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground">

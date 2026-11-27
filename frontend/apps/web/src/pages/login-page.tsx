@@ -33,7 +33,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         />
       </section>
 
-      <section className="relative flex min-h-dvh flex-col px-5 py-6 sm:px-10 lg:px-16">
+      <section className="relative flex min-h-dvh flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-6 sm:px-10 lg:px-16">
         <div className="flex items-center justify-between lg:justify-end">
           <div className="lg:hidden">
             <Brand size={30} />

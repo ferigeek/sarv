@@ -2,6 +2,7 @@ import * as React from "react"
 import { useNavigate } from "react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
+  Cancel01Icon,
   Loading03Icon,
   Search01Icon,
   UserIcon,
@@ -124,35 +125,47 @@ export function SearchDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="top-[12%] max-h-[80dvh] translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[600px]"
+        className="top-[12%] max-h-[80dvh] translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:flex max-sm:h-dvh max-sm:max-h-dvh max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:flex-col max-sm:rounded-none max-sm:pt-[env(safe-area-inset-top)] max-sm:ring-0 sm:max-w-[600px]"
       >
         <DialogTitle className="sr-only">Search Sarv</DialogTitle>
         <DialogDescription className="sr-only">
           Search for people and posts.
         </DialogDescription>
 
-        <div className="border-b p-3">
-          <div className="flex h-11 items-center gap-2 rounded-full bg-muted px-4 focus-within:ring-2 focus-within:ring-primary/60">
-            <HugeiconsIcon
-              icon={Search01Icon}
-              size={19}
-              className="shrink-0 text-muted-foreground"
-            />
-            <Input
-              dir="auto"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search Sarv"
-              autoFocus
-              className="h-10 rounded-none border-0 bg-transparent px-0 text-start shadow-none focus-visible:ring-0"
-            />
-            {loading && (
+        <div className="shrink-0 border-b p-3">
+          <div className="flex items-center gap-2">
+            <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-muted px-4 focus-within:ring-2 focus-within:ring-primary/60">
               <HugeiconsIcon
-                icon={Loading03Icon}
-                size={17}
-                className="animate-spin text-muted-foreground"
+                icon={Search01Icon}
+                size={19}
+                className="shrink-0 text-muted-foreground"
               />
-            )}
+              <Input
+                dir="auto"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search Sarv"
+                autoFocus
+                className="h-10 min-w-0 rounded-none border-0 bg-transparent px-0 text-start shadow-none focus-visible:ring-0"
+              />
+              {loading && (
+                <HugeiconsIcon
+                  icon={Loading03Icon}
+                  size={17}
+                  className="shrink-0 animate-spin text-muted-foreground"
+                />
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0 rounded-full"
+              aria-label="Close search"
+              onClick={() => onOpenChange(false)}
+            >
+              <HugeiconsIcon icon={Cancel01Icon} size={20} />
+            </Button>
           </div>
 
           <div
@@ -168,7 +181,7 @@ export function SearchDialog({
                 aria-selected={tab === item.value}
                 onClick={() => setTab(item.value)}
                 className={cn(
-                  "rounded-full px-3.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                  "min-h-11 rounded-full px-4 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:min-h-9 sm:px-3.5",
                   tab === item.value && "bg-muted font-semibold text-foreground"
                 )}
               >
@@ -178,7 +191,7 @@ export function SearchDialog({
           </div>
         </div>
 
-        <div className="max-h-[58dvh] overflow-y-auto">
+        <div className="max-h-[58dvh] overflow-y-auto max-sm:max-h-none max-sm:min-h-0 max-sm:flex-1">
           {!trimmed ? (
             <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
               <HugeiconsIcon

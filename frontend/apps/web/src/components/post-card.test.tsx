@@ -135,8 +135,9 @@ describe("post card", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("/profile/2")
   })
 
-  it("does not add a self-link on the detailed post view", () => {
+  it("does not add a self-link on the detailed post view", async () => {
     renderCard({ detailed: true })
+    await screen.findByText("Sara Writer")
 
     expect(
       screen.queryByRole("link", { name: /^View post by/ })

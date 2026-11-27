@@ -217,14 +217,14 @@ export function ComposeDialog({
     <Dialog open={open} onOpenChange={requestClose}>
       <DialogContent
         showCloseButton={false}
-        className="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[600px]"
+        className="gap-0 overflow-hidden rounded-2xl p-0 max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:size-full max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:grid-rows-[auto_minmax(0,1fr)_auto] max-sm:rounded-none max-sm:ring-0 sm:max-w-[600px]"
       >
-        <div className="flex h-14 items-center gap-3 border-b px-3">
+        <div className="flex h-14 items-center gap-3 border-b px-3 max-sm:h-[calc(3.5rem+env(safe-area-inset-top))] max-sm:pt-[env(safe-area-inset-top)]">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="rounded-full"
+            className="size-11 rounded-full sm:size-9"
             disabled={busy}
             onClick={() => onOpenChange(false)}
             aria-label="Close composer"
@@ -238,7 +238,7 @@ export function ComposeDialog({
           Write and publish a post on Sarv.
         </DialogDescription>
 
-        <div className="max-h-[70dvh] overflow-y-auto p-4">
+        <div className="max-h-[70dvh] overflow-y-auto p-4 max-sm:max-h-none max-sm:min-h-0">
           <div className="flex gap-3">
             {user && (
               <UserAvatar
@@ -310,8 +310,8 @@ export function ComposeDialog({
               <Button
                 type="button"
                 variant="secondary"
-                size="icon-sm"
-                className="absolute top-2 right-2 rounded-full bg-background/90 shadow-sm backdrop-blur"
+                size="icon"
+                className="absolute top-2 right-2 size-9 rounded-full bg-background/90 shadow-sm backdrop-blur"
                 onClick={clearFile}
                 disabled={publishing}
                 aria-label="Remove attachment"
@@ -350,13 +350,13 @@ export function ComposeDialog({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
+        <div className="flex items-center justify-between gap-3 border-t px-4 py-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-1">
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="rounded-full text-primary"
+              className="size-11 rounded-full text-primary sm:size-9"
               onClick={() => fileRef.current?.click()}
               disabled={busy || Boolean(file)}
               aria-label="Add media"
@@ -400,7 +400,7 @@ export function ComposeDialog({
             </span>
             <Button
               type="button"
-              className="h-9 rounded-full px-5 font-bold"
+              className="h-11 rounded-full px-5 font-bold sm:h-9"
               disabled={
                 busy ||
                 (!content.trim() && mediaId === null) ||

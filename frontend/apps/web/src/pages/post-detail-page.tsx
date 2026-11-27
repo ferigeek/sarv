@@ -124,7 +124,7 @@ export function PostDetailPage() {
             <Button
               variant="ghost"
               size="icon"
-              className="rounded-full"
+              className="size-11 rounded-full sm:size-9"
               onClick={goBack}
             >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -145,7 +145,7 @@ export function PostDetailPage() {
             <Button
               variant="ghost"
               size="icon"
-              className="rounded-full"
+              className="size-11 rounded-full sm:size-9"
               onClick={goBack}
             >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -168,7 +168,7 @@ export function PostDetailPage() {
           <Button
             variant="ghost"
             size="icon"
-            className="rounded-full"
+            className="size-11 rounded-full sm:size-9"
             onClick={goBack}
           >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -184,7 +184,7 @@ export function PostDetailPage() {
           {post.commentCount} {post.commentCount === 1 ? "reply" : "replies"}
         </h2>
         <Button
-          className="h-9 rounded-full font-bold"
+          className="h-11 rounded-full font-bold sm:h-9"
           onClick={() => setComposeOpen(true)}
         >
           <HugeiconsIcon icon={Comment01Icon} size={17} />
@@ -258,7 +258,7 @@ export function PostDetailPage() {
             <div className="flex justify-center p-5">
               <Button
                 variant="outline"
-                className="rounded-full"
+                className="h-11 rounded-full sm:h-9"
                 disabled={commentsLoading}
                 onClick={() => void loadComments(commentsPage + 1, true)}
               >

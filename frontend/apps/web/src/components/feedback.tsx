@@ -22,7 +22,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "sticky top-14 z-20 flex min-h-14 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur-xl md:top-0",
+        "sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 flex min-h-14 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur-xl md:top-0",
         className
       )}
     >

@@ -136,7 +136,7 @@ export function LeftNavigation({
 
 export function MobileTopBar() {
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/90 px-4 backdrop-blur-xl md:hidden">
+    <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b bg-background/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl md:hidden">
       <Brand size={30} />
       <AccountMenu compact />
     </header>
@@ -223,7 +223,7 @@ export function SearchTrigger({ onSearch }: { onSearch: () => void }) {
     <button
       type="button"
       onClick={onSearch}
-      className="flex h-11 w-full items-center gap-3 rounded-full bg-muted px-4 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/75 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="flex h-11 w-full items-center gap-3 rounded-full bg-muted px-4 text-start text-sm text-muted-foreground transition-colors hover:bg-muted/75 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <HugeiconsIcon icon={Search01Icon} size={19} />
       Search Sarv

@@ -25,7 +25,7 @@ export function UserAvatar({
   const initial = displayName.trim().charAt(0).toUpperCase()
 
   return (
-    <Avatar size={size} className={cn("bg-muted", className)}>
+    <Avatar size={size} className={cn("shrink-0 bg-muted", className)}>
       {url ? <AvatarImage src={url} alt="" /> : null}
       <AvatarFallback
         aria-hidden="true"

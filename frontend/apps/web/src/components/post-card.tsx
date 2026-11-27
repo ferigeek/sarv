@@ -168,28 +168,6 @@ function CategoryLabel({
   return null
 }
 
-function Stat({
-  icon,
-  value,
-  label,
-}: {
-  icon: Parameters<typeof HugeiconsIcon>[0]["icon"]
-  value: number
-  label: string
-}) {
-  return (
-    <span
-      dir="ltr"
-      className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
-      title={`${formatCount(value)} ${label}`}
-    >
-      <HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} />
-      <span>{formatCount(value)}</span>
-      <span className="sr-only">{label}</span>
-    </span>
-  )
-}
-
 function ActionButton({
   icon,
   label,
@@ -215,7 +193,7 @@ function ActionButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "relative z-10 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50",
+        "relative z-10 inline-flex h-11 min-w-11 touch-manipulation items-center justify-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:h-8 sm:min-w-8 sm:justify-start",
         active && "text-primary",
         className
       )}
@@ -398,6 +376,20 @@ export function PostCard({
             >
               {formatPostDate(post.createdAt)}
             </time>
+            <span
+              dir="ltr"
+              className="ms-auto inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+              title={`${formatCount(post.viewCount)} views`}
+            >
+              <HugeiconsIcon
+                icon={ViewIcon}
+                size={14}
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
+              {formatCount(post.viewCount)}
+              <span className="sr-only">views</span>
+            </span>
           </div>
 
           {post.postCategory === "COMMENT" && post.parentId && (
@@ -440,9 +432,24 @@ export function PostCard({
             </div>
           )}
 
-          <div className="mt-3 flex max-w-md flex-wrap items-center justify-between gap-1">
-            <Stat icon={ViewIcon} value={post.viewCount} label="views" />
-
+          <div className="mt-3 flex w-full max-w-md flex-nowrap items-center justify-between gap-0.5 sm:gap-1">
+            {!detailed && (
+              <ActionButton
+                icon={Comment01Icon}
+                label={formatCount(post.commentCount)}
+                ariaLabel="Reply"
+                disabled={!canInteract}
+                onClick={() => navigate(`/post/${post.id}`)}
+                className="hover:bg-pink-500/10 hover:text-pink-500"
+              />
+            )}
+            <ActionButton
+              icon={RepeatIcon}
+              ariaLabel="Repost"
+              disabled={!canInteract}
+              onClick={() => setShowRepost(true)}
+              className="hover:bg-emerald-500/10 hover:text-emerald-500"
+            />
             <ActionButton
               icon={ThumbsUpIcon}
               label={formatCount(likeCount)}
@@ -460,30 +467,12 @@ export function PostCard({
               disabled={!canInteract || reacting}
               onClick={() => void react(-1)}
             />
-
-            <ActionButton
-              icon={RepeatIcon}
-              ariaLabel="Repost"
-              disabled={!canInteract}
-              onClick={() => setShowRepost(true)}
-              className="hover:bg-emerald-500/10 hover:text-emerald-500"
-            />
             <ActionButton
               icon={Share01Icon}
               ariaLabel="Quote post"
               disabled={!canInteract}
               onClick={() => setShowQuote(true)}
             />
-            {!detailed && (
-              <ActionButton
-                icon={Comment01Icon}
-                label={formatCount(post.commentCount)}
-                ariaLabel="Reply"
-                disabled={!canInteract}
-                onClick={() => navigate(`/post/${post.id}`)}
-                className="hover:bg-pink-500/10 hover:text-pink-500"
-              />
-            )}
           </div>
         </div>
       </div>
@@ -510,14 +499,14 @@ export function PostCard({
           <DialogFooter>
             <Button
               variant="outline"
-              className="rounded-full"
+              className="h-11 rounded-full sm:h-9"
               disabled={reposting}
               onClick={() => setShowRepost(false)}
             >
               Cancel
             </Button>
             <Button
-              className="rounded-full font-bold"
+              className="h-11 rounded-full font-bold sm:h-9"
               disabled={reposting}
               onClick={() => void confirmRepost()}
             >

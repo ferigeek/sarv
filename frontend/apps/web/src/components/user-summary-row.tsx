@@ -43,7 +43,7 @@ export function UserSummaryRow({
         <Button
           variant={isFollowing ? "outline" : "default"}
           size="sm"
-          className="min-w-20 rounded-full font-semibold"
+          className="h-11 min-w-20 rounded-full font-semibold sm:h-8"
           disabled={busy}
           onClick={(event) => {
             event.stopPropagation()

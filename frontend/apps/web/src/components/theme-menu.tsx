@@ -38,7 +38,7 @@ export function ThemeMenu({ compact = false }: { compact?: boolean }) {
             size={compact ? "icon" : "default"}
             className={cn(
               "justify-start rounded-full text-muted-foreground hover:text-foreground",
-              !compact && "h-11 gap-3 px-3"
+              compact ? "size-11 sm:size-9" : "h-11 gap-3 px-3"
             )}
           />
         }
@@ -66,7 +66,7 @@ export function ThemeMenu({ compact = false }: { compact?: boolean }) {
           <DropdownMenuItem
             key={option.value}
             onClick={() => setTheme(option.value)}
-            className="cursor-pointer rounded-lg"
+            className="min-h-11 cursor-pointer rounded-lg sm:min-h-0"
           >
             <HugeiconsIcon icon={option.icon} size={17} strokeWidth={1.8} />
             <span>{option.label}</span>

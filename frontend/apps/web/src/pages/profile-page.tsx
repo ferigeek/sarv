@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   ArrowLeft01Icon,
-  Calendar03Icon,
   Location01Icon,
   PencilEdit01Icon,
 } from "@hugeicons/core-free-icons"
@@ -269,7 +268,7 @@ export function ProfilePage() {
             <Button
               variant="ghost"
               size="icon"
-              className="rounded-full"
+              className="size-11 rounded-full sm:size-9"
               onClick={goBack}
             >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -290,7 +289,7 @@ export function ProfilePage() {
             <Button
               variant="ghost"
               size="icon"
-              className="rounded-full"
+              className="size-11 rounded-full sm:size-9"
               onClick={goBack}
             >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -314,7 +313,7 @@ export function ProfilePage() {
           <Button
             variant="ghost"
             size="icon"
-            className="rounded-full"
+            className="size-11 rounded-full sm:size-9"
             onClick={goBack}
           >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -347,7 +346,7 @@ export function ProfilePage() {
             {isSelf ? (
               <Button
                 variant="outline"
-                className="rounded-full font-semibold"
+                className="h-11 rounded-full font-semibold sm:h-9"
                 onClick={() => setEditOpen(true)}
               >
                 <HugeiconsIcon icon={PencilEdit01Icon} size={16} />
@@ -356,7 +355,7 @@ export function ProfilePage() {
             ) : (
               <Button
                 variant={following ? "outline" : "default"}
-                className="min-w-24 rounded-full font-bold"
+                className="h-11 min-w-24 rounded-full font-bold sm:h-9"
                 disabled={followBusy}
                 onClick={() => void toggleFollow()}
               >
@@ -389,24 +388,23 @@ export function ProfilePage() {
 
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {profile.location && (
-            <span className="inline-flex min-w-0 items-center gap-1.5">
+            <span
+              dir="auto"
+              className="inline-flex min-h-11 min-w-0 items-center gap-1.5 sm:min-h-0"
+            >
               <HugeiconsIcon icon={Location01Icon} size={16} />
               <bdi dir="auto" className="[overflow-wrap:anywhere]">
                 {profile.location}
               </bdi>
             </span>
           )}
-          <span className="inline-flex items-center gap-1.5">
-            <HugeiconsIcon icon={Calendar03Icon} size={16} />
-            Joined Sarv
-          </span>
         </div>
 
-        <div className="mt-3 flex gap-5 text-sm">
+        <div className="mt-1 flex gap-4 text-sm sm:mt-3 sm:gap-5">
           <button
             type="button"
             onClick={() => navigate(`/following/${profile.id}`)}
-            className="hover:underline"
+            className="min-h-11 px-1 hover:underline sm:min-h-0 sm:px-0"
           >
             <strong>{formatCount(stats?.followingCount ?? 0)}</strong>{" "}
             <span className="text-muted-foreground">Following</span>
@@ -414,7 +412,7 @@ export function ProfilePage() {
           <button
             type="button"
             onClick={() => navigate(`/followers/${profile.id}`)}
-            className="hover:underline"
+            className="min-h-11 px-1 hover:underline sm:min-h-0 sm:px-0"
           >
             <strong>{formatCount(stats?.followerCount ?? 0)}</strong>{" "}
             <span className="text-muted-foreground">Followers</span>
@@ -488,13 +486,13 @@ export function ProfilePage() {
         open={editOpen}
         onOpenChange={(open) => !saving && setEditOpen(open)}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:pt-[calc(1.5rem+env(safe-area-inset-top))] max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-sm:ring-0 sm:max-w-lg">
           <DialogTitle>Edit profile</DialogTitle>
           <DialogDescription>
             Keep your public profile up to date.
           </DialogDescription>
           <form onSubmit={saveProfile} className="space-y-4" noValidate>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               {avatarPreview ? (
                 <img
                   src={avatarPreview}
@@ -511,7 +509,7 @@ export function ProfilePage() {
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-full"
+                className="h-11 rounded-full sm:h-9"
                 disabled={saving}
                 onClick={() => avatarInput.current?.click()}
               >
@@ -567,7 +565,7 @@ export function ProfilePage() {
                 id="profile-gender"
                 value={gender}
                 onChange={(event) => setGender(event.target.value as Gender)}
-                className="h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="h-11 w-full rounded-xl border bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm"
               >
                 <option value="RATHER_NOT_TO_SAY">Rather not say</option>
                 <option value="MALE">Male</option>
@@ -581,7 +579,7 @@ export function ProfilePage() {
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-full"
+                className="h-11 rounded-full sm:h-9"
                 disabled={saving}
                 onClick={() => setEditOpen(false)}
               >
@@ -589,7 +587,7 @@ export function ProfilePage() {
               </Button>
               <Button
                 type="submit"
-                className="rounded-full font-bold"
+                className="h-11 rounded-full font-bold sm:h-9"
                 disabled={saving}
               >
                 {saving ? "Saving…" : "Save changes"}
