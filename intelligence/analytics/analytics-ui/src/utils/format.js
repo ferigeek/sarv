@@ -1,10 +1,44 @@
-import dayjs from 'dayjs'
-
 const numberFormatter = new Intl.NumberFormat('en-US')
 const decimalFormatter = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
   minimumFractionDigits: 1,
 })
+
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
+
+function pad(value) {
+  return String(value).padStart(2, '0')
+}
+
+function utcParts(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return {
+    year: date.getUTCFullYear(),
+    month: date.getUTCMonth(),
+    day: date.getUTCDate(),
+    hour: date.getUTCHours(),
+    minute: date.getUTCMinutes(),
+  }
+}
+
+function monthDay(parts, withTime) {
+  const base = `${MONTHS[parts.month]} ${parts.day}`
+  return withTime ? `${base}, ${pad(parts.hour)}:${pad(parts.minute)}` : base
+}
 
 export function formatNumber(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
@@ -31,25 +65,27 @@ export function formatDuration(milliseconds) {
   return `${minutes}m ${seconds}s`
 }
 
-export function formatDateTime(value, pattern = 'MMM D, YYYY HH:mm') {
-  const date = dayjs(value)
-  return date.isValid() ? `${date.format(pattern)} UTC` : '—'
+export function formatDateTime(value) {
+  const parts = utcParts(value)
+  if (!parts) return '—'
+  return `${MONTHS[parts.month]} ${parts.day}, ${parts.year} ${pad(
+    parts.hour,
+  )}:${pad(parts.minute)} UTC`
 }
 
 export function formatBucketLabel(value, interval) {
-  const date = dayjs(value)
-  if (!date.isValid()) return '—'
-  const pattern =
-    interval?.endsWith('m') || interval?.endsWith('h')
-      ? 'MMM D, HH:mm'
-      : 'MMM D'
-  return date.format(pattern)
+  const parts = utcParts(value)
+  if (!parts) return '—'
+  const withTime =
+    interval?.endsWith('m') || interval?.endsWith('h') || !interval
+  return monthDay(parts, withTime)
 }
 
 export function formatRangeLabel(start, end) {
-  return `${dayjs(start).format('MMM D, HH:mm')} – ${dayjs(end).format(
-    'MMM D, HH:mm',
-  )} UTC`
+  const startParts = utcParts(start)
+  const endParts = utcParts(end)
+  if (!startParts || !endParts) return '—'
+  return `${monthDay(startParts, true)} – ${monthDay(endParts, true)} UTC`
 }
 
 export function formatHour(hour) {
