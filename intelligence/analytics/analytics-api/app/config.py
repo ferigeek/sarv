@@ -3,14 +3,29 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
+REPO_MARKERS = ("docker-compose.yaml", ".env.example")
 
 DEFAULT_SECRET = "dev-only-change-me"
 
 
+def _find_repo_root(start: Path) -> Path | None:
+    for parent in start.parents:
+        if any((parent / marker).exists() for marker in REPO_MARKERS):
+            return parent
+    return None
+
+
+def _env_files() -> tuple[Path, ...]:
+    repo_root = _find_repo_root(Path(__file__).resolve())
+    candidates = [Path(".env")]
+    if repo_root is not None:
+        candidates.insert(0, repo_root / ".env")
+    return tuple(candidates)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(REPO_ROOT / ".env", Path(".env")),
+        env_file=_env_files(),
         env_file_encoding="utf-8",
         extra="ignore",
     )
