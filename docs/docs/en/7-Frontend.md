@@ -14,8 +14,10 @@ It supports:
 - Post conversations with newest/most-liked reply sorting
 - Profiles, profile editing, avatars, follower/following lists, and follow controls
 - Current-user reaction history
+- Whole-card post navigation with independent interactive controls
 - People and post search
 - System, light, and dark themes
+- Content-level right-to-left and mixed-direction text support
 - Best-effort post dwell-time reporting for recommendations and analytics
 
 ## Technology stack
@@ -76,7 +78,7 @@ frontend/
 
 Unauthenticated visitors to a protected route are sent to `/login`; the destination is preserved in router state and restored after sign-in.
 
-The desktop layout has a navigation rail, a central 600 px timeline, and a functional search rail at wide widths. Tablet uses a compact icon rail and the central feed. Mobile has a compact top bar, a fixed bottom navigation bar, and full-width content.
+The desktop layout has a navigation rail, a central 600 px timeline, and a functional search rail at wide widths. Tablet uses a compact icon rail and the central feed. Mobile has a compact top bar, a fixed bottom navigation bar, and full-width content. Safe-area inset padding protects the top bar, feed, and bottom navigation on notched phones. The composer, search, and profile editor use the full phone viewport while remaining centered dialogs on larger screens.
 
 The right rail no longer contains the previous static “Hot topics” and “Platform news” placeholders. Only working functionality is presented.
 
@@ -146,6 +148,8 @@ Reposts use an explicit confirmation dialog. All dialogs use accessible shadcn/B
 
 Post cards request their author summary and current reaction state independently. They display content, author, timestamp, views, comments, and engagement actions. The media component downloads authenticated media as a blob and creates a temporary object URL, which is revoked when replaced or unmounted.
 
+Every feed card provides an accessible, full-surface link to `/post/:id`. Clicking or keyboard-activating the card background, padding, timestamp, metadata, text, or media opens the post and its replies. Author links, quoted posts, reactions, media playback controls, and repost/quote/reply actions remain independent and do not trigger the card link. The detailed post view has no self-link.
+
 Like/dislike actions use server-returned counts when changing a reaction and a local decrement when removing one. Failures restore the previous state.
 
 Comment and quote posts contain an embedded original preview with a fallback when the original is missing. The detailed post screen fetches the post and a paginated reply list with **Newest** and **Most liked** sorting. Publishing a reply refreshes both the post and the conversation.
@@ -166,7 +170,7 @@ The backend does not expose an `isFollowing` field. The client currently derives
 
 ## Search
 
-Search opens in an accessible modal from the desktop rail, navigation, or mobile controls. It searches people and posts with a 300 ms debounce and provides All, People, and Posts tabs. Selecting a result navigates to the corresponding profile or post and closes the modal.
+Search opens in an accessible modal from the desktop rail, navigation, or mobile controls. It searches people and posts with a 300 ms debounce and provides All, People, and Posts tabs. On phones it fills the viewport and has an explicit close control; on larger screens it is a centered dialog. Selecting a result navigates to the corresponding profile or post and closes the modal.
 
 User avatars in search results still use authenticated blob loading through the shared avatar component.
 
@@ -180,12 +184,20 @@ The frontend supports the recommendation/analytics event pipeline by reporting v
 - Final delivery on `pagehide` uses `fetch` with `keepalive: true`, since `sendBeacon` cannot attach the authorization header.
 - Reporting failures never surface to the user.
 
+## Bidirectional text
+
+The interface chrome remains English and LTR, while user-generated content determines its own reading direction with native `dir="auto"`. This applies to posts, replies, quotes, search snippets, profile text, and free-text editors.
+
+Authors and handles are isolated as bidirectional inline elements so mixed Persian, Arabic, English, mentions, numbers, and punctuation do not reorder surrounding metadata. Timestamps, counters, and application controls stay LTR. Content uses logical start alignment and anywhere-wrapping, so RTL paragraphs align to the right, English paragraphs align to the left, and long URLs cannot create horizontal overflow.
+
 ## Error handling and accessibility
 
 - API `ProblemDetail.detail` is shown inline where action is possible.
 - Initial, empty, pagination, and retry states are distinct.
 - Async views use request sequencing to avoid stale updates.
 - Navigation, tabs, menus, and dialogs use semantic elements and keyboard-accessible primitives.
+- Post cards expose an accessible post-detail link without nesting interactive controls inside it.
+- Phone controls use approximately 44 px touch targets, and dialogs remain dismissible and scrollable at 320 px width.
 - Theme colors preserve text and control contrast in both appearances.
 - Animations are brief and user-triggered; layout and content remain accessible without them.
 
@@ -193,8 +205,8 @@ The frontend supports the recommendation/analytics event pipeline by reporting v
 
 | Suite | Scope | Command |
 |---|---|---|
-| Unit/component | API client, token/session persistence, auth provider, theme provider, login, feed tabs and fallback, composer, post reactions/reposts, search, dwell reporting | `npm test` |
-| End-to-end | Authentication redirect, login, feed tabs, composer, mobile overflow/navigation, dark theme, sticky feed tabs | `npm run test:e2e` |
+| Unit/component | API client, token/session persistence, auth provider, theme provider, login, feed tabs and fallback, whole-card navigation, composer, post reactions/reposts, search, RTL content isolation, dwell reporting | `npm test` |
+| End-to-end | Authentication redirect, login, feed tabs, whole-card conversation navigation, Persian/English direction, composer, dark theme, sticky feed tabs, 320–390 px layouts, touch targets, full-screen phone dialogs, long RTL content, and phone profile editing | `npm run test:e2e` |
 | Type-check | Both workspaces | `npm run typecheck` |
 | Lint | Both workspaces | `npm run lint` |
 | Production build | Type-check plus Vite build | `npm run build` |
@@ -224,9 +236,11 @@ CI runs lint, type-check, unit tests, production build, and Chromium end-to-end 
 - JWT login, two-step registration, session restoration, protected routes, and expiry handling
 - For You and Latest feeds with fallback, pagination, and stale-response protection
 - Post creation with media upload progress, replies, reposts, quotes, reactions, and conversations
+- Whole-card post navigation with independently acting nested controls
 - Profiles, profile editing, avatars, followers/following, and reaction history
 - People/post search
-- Responsive navigation and layouts
+- Responsive navigation and layouts with phone-safe dialogs and touch targets
+- Content-level RTL and mixed-direction text
 - System/light/dark themes
 - Dwell reporting
 - Unit, component, and browser tests

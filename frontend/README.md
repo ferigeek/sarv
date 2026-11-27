@@ -65,6 +65,12 @@ The client runs at `http://localhost:5173`. Vite proxies `/api` to the Spring Bo
 
 Protected routes redirect unauthenticated visitors to `/login` and preserve the intended destination.
 
+## Interaction and reading
+
+- Clicking anywhere on a feed post opens its conversation. Author links, quoted posts, reactions, media controls, repost, quote, and reply remain independent.
+- Posts, replies, quotes, search snippets, profiles, and editors use automatic bidirectional text handling. Persian and Arabic content aligns right, English aligns left, and handles/timestamps remain isolated from surrounding text.
+- Phone layouts use safe-area padding, 44 px touch targets, and full-screen composer, search, and profile-edit dialogs. Long content wraps without creating horizontal scrolling.
+
 ## Theme
 
 Light, dark, and system themes are supported. System is the default, and an explicit choice is stored in `localStorage` under `sarv.theme`. All UI surfaces use semantic CSS variables, so both themes remain consistent.
