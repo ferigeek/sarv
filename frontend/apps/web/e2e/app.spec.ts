@@ -37,6 +37,23 @@ test("feed tabs switch to the latest timeline", async ({ page }) => {
   await expect(page.getByText("Newest timeline post")).toBeVisible()
 })
 
+test("the whole post surface opens its conversation", async ({ page }) => {
+  await authenticate(page)
+  await mockApi(page)
+  await page.goto("/")
+
+  const card = page.getByRole("article", { name: "Post by Sara Writer" })
+  await expect(card).toBeVisible()
+  const box = await card.boundingBox()
+  if (!box) throw new Error("Post card has no layout box")
+
+  await card.click({ position: { x: box.width - 16, y: 16 } })
+
+  await expect(page).toHaveURL(/\/post\/1$/)
+  await expect(page.getByRole("heading", { name: "Post" })).toBeVisible()
+  await expect(page.getByText("3 replies")).toBeVisible()
+})
+
 test("the composer publishes and refreshes the feed", async ({ page }) => {
   await authenticate(page)
   await mockApi(page)

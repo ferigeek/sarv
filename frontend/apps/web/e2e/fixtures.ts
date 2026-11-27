@@ -61,6 +61,17 @@ export async function mockApi(
       ) {
         return route.fulfill({ json: pageOf(posts) })
       }
+      if (/^\/api\/posts\/\d+$/.test(path) && method === "GET") {
+        const postId = Number(path.split("/").at(-1))
+        return route.fulfill({
+          json:
+            posts.find((entry) => entry.id === postId) ??
+            post(postId, `Post ${postId}`),
+        })
+      }
+      if (/^\/api\/posts\/\d+\/comments$/.test(path)) {
+        return route.fulfill({ json: pageOf([]) })
+      }
       if (/^\/api\/posts\/\d+\/author$/.test(path)) {
         return route.fulfill({
           json: {

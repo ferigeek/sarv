@@ -80,7 +80,7 @@ function QuotePreview({ postId }: { postId: number }) {
     return (
       <Link
         to={`/post/${postId}`}
-        className="mt-3 block rounded-xl border p-3 text-sm text-muted-foreground hover:bg-muted/50"
+        className="relative z-10 mt-3 block rounded-xl border p-3 text-sm text-muted-foreground hover:bg-muted/50"
       >
         The original post is unavailable.
       </Link>
@@ -103,8 +103,7 @@ function QuotePreview({ postId }: { postId: number }) {
   return (
     <Link
       to={`/post/${post.id}`}
-      className="mt-3 block rounded-xl border p-3 transition-colors hover:bg-muted/40"
-      onClick={(event) => event.stopPropagation()}
+      className="relative z-10 mt-3 block rounded-xl border p-3 transition-colors hover:bg-muted/40"
     >
       <div className="flex items-center gap-2 text-sm">
         <UserAvatar
@@ -207,7 +206,7 @@ function ActionButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50",
+        "relative z-10 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50",
         active && "text-primary",
         className
       )}
@@ -347,12 +346,20 @@ export function PostCard({
       )}
       aria-label={`Post by ${authorName}`}
     >
+      {!detailed && (
+        <Link
+          to={`/post/${post.id}`}
+          aria-label={`View post by ${authorName}`}
+          className="absolute inset-0 z-0 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+        />
+      )}
+
       <CategoryLabel post={post} originalAuthor={originalAuthor} />
 
       <div className="flex gap-3">
         <Link
           to={`/profile/${post.userId}`}
-          className="h-fit rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="relative z-10 h-fit rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           aria-label={`View ${authorName}'s profile`}
         >
           <UserAvatar
@@ -366,7 +373,7 @@ export function PostCard({
           <div className="flex min-w-0 items-center gap-1.5 text-sm">
             <Link
               to={`/profile/${post.userId}`}
-              className="min-w-0 truncate font-bold hover:underline"
+              className="relative z-10 min-w-0 truncate font-bold hover:underline"
             >
               {authorName}
             </Link>
@@ -384,7 +391,7 @@ export function PostCard({
           {post.postCategory === "COMMENT" && post.parentId && (
             <Link
               to={`/post/${post.parentId}`}
-              className="text-xs text-muted-foreground hover:text-primary hover:underline"
+              className="relative z-10 text-xs text-muted-foreground hover:text-primary hover:underline"
             >
               Replying to a post
             </Link>
@@ -398,7 +405,7 @@ export function PostCard({
             ) : (
               <Link
                 to={`/post/${post.id}`}
-                className="mt-1 block text-[15px] leading-relaxed break-words whitespace-pre-wrap outline-none focus-visible:underline"
+                className="relative z-10 mt-1 block text-[15px] leading-relaxed break-words whitespace-pre-wrap outline-none focus-visible:underline"
               >
                 {post.content}
               </Link>
@@ -408,7 +415,12 @@ export function PostCard({
 
           {post.mediaId && (
             <div className="mt-3">
-              <PostMedia mediaId={post.mediaId} />
+              <PostMedia
+                mediaId={post.mediaId}
+                onOpen={
+                  detailed ? undefined : () => navigate(`/post/${post.id}`)
+                }
+              />
             </div>
           )}
 

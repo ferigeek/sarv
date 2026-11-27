@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { PostCard } from "@/components/post-card"
+import { LocationDisplay } from "@/test/render"
 import type { PostResponse } from "@/types/api"
 
 const apiMocks = vi.hoisted(() => ({
@@ -58,10 +59,11 @@ const post: PostResponse = {
   commentCount: 3,
 }
 
-function renderCard() {
+function renderCard(detailed = false) {
   return render(
     <MemoryRouter>
-      <PostCard post={post} />
+      <PostCard post={post} detailed={detailed} />
+      <LocationDisplay />
     </MemoryRouter>
   )
 }
@@ -91,6 +93,48 @@ describe("post card", () => {
     expect(screen.getByText("@writer")).toBeInTheDocument()
     expect(screen.getByText("12")).toBeInTheDocument()
     expect(screen.getByText("3")).toBeInTheDocument()
+  })
+
+  it("opens the post from its full-card link without hijacking reactions", async () => {
+    const user = userEvent.setup()
+    apiMocks.addReaction.mockResolvedValue({
+      likeCount: 5,
+      dislikeCount: 1,
+      userReaction: 1,
+    })
+    renderCard()
+
+    const postLink = await screen.findByRole("link", {
+      name: "View post by Sara Writer",
+    })
+    expect(screen.getByTestId("location")).toHaveTextContent("/")
+
+    await user.click(screen.getByRole("button", { name: "Like" }))
+    expect(screen.getByTestId("location")).toHaveTextContent("/")
+
+    await user.click(postLink)
+    expect(screen.getByTestId("location")).toHaveTextContent("/post/7")
+  })
+
+  it("keeps the author link independent from the post link", async () => {
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.click(
+      await screen.findByRole("link", {
+        name: "View Sara Writer's profile",
+      })
+    )
+
+    expect(screen.getByTestId("location")).toHaveTextContent("/profile/2")
+  })
+
+  it("does not add a self-link on the detailed post view", () => {
+    renderCard(true)
+
+    expect(
+      screen.queryByRole("link", { name: /^View post by/ })
+    ).not.toBeInTheDocument()
   })
 
   it("adds and removes a like using server counts", async () => {
