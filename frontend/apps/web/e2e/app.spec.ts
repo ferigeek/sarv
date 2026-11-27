@@ -54,6 +54,33 @@ test("the whole post surface opens its conversation", async ({ page }) => {
   await expect(page.getByText("3 replies")).toBeVisible()
 })
 
+test("Persian and English post content keep their reading direction", async ({
+  page,
+}) => {
+  await authenticate(page)
+  await mockApi(page, [
+    post(21, "سلام به سارو. این یک پست آزمایشی است."),
+    post(22, "Plain English content stays left to right."),
+  ])
+  await page.goto("/")
+
+  const persian = page.getByText("سلام به سارو. این یک پست آزمایشی است.", {
+    exact: true,
+  })
+  const english = page.getByText("Plain English content stays left to right.", {
+    exact: true,
+  })
+
+  await expect(persian).toHaveAttribute("dir", "auto")
+  await expect(english).toHaveAttribute("dir", "auto")
+  expect(
+    await persian.evaluate((element) => getComputedStyle(element).direction)
+  ).toBe("rtl")
+  expect(
+    await english.evaluate((element) => getComputedStyle(element).direction)
+  ).toBe("ltr")
+})
+
 test("the composer publishes and refreshes the feed", async ({ page }) => {
   await authenticate(page)
   await mockApi(page)

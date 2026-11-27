@@ -105,25 +105,32 @@ function QuotePreview({ postId }: { postId: number }) {
       to={`/post/${post.id}`}
       className="relative z-10 mt-3 block rounded-xl border p-3 transition-colors hover:bg-muted/40"
     >
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
         <UserAvatar
           profilePictureId={author?.profilePictureId}
           displayName={author?.displayName}
           size="sm"
         />
-        <span className="font-semibold">
+        <bdi className="min-w-0 truncate font-semibold">
           {author?.displayName ?? `User ${post.userId}`}
-        </span>
-        <span className="text-muted-foreground">
+        </bdi>
+        <bdi className="min-w-0 truncate text-muted-foreground">
           @{author?.username ?? `user${post.userId}`}
-        </span>
+        </bdi>
         <span className="text-muted-foreground">·</span>
-        <time className="text-muted-foreground" dateTime={post.createdAt}>
+        <time
+          dir="ltr"
+          className="text-muted-foreground"
+          dateTime={post.createdAt}
+        >
           {formatPostDate(post.createdAt)}
         </time>
       </div>
       {post.content && (
-        <p className="mt-2 line-clamp-5 text-sm leading-relaxed whitespace-pre-wrap">
+        <p
+          dir="auto"
+          className="mt-2 line-clamp-5 text-start text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap"
+        >
           {post.content}
         </p>
       )}
@@ -153,7 +160,8 @@ function CategoryLabel({
     return (
       <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
         <HugeiconsIcon icon={Share01Icon} size={15} />
-        Quoted {originalAuthor ? `@${originalAuthor.username}` : "a post"}
+        Quoted{" "}
+        {originalAuthor ? <bdi>@{originalAuthor.username}</bdi> : "a post"}
       </p>
     )
   }
@@ -171,6 +179,7 @@ function Stat({
 }) {
   return (
     <span
+      dir="ltr"
       className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
       title={`${formatCount(value)} ${label}`}
     >
@@ -375,11 +384,14 @@ export function PostCard({
               to={`/profile/${post.userId}`}
               className="relative z-10 min-w-0 truncate font-bold hover:underline"
             >
-              {authorName}
+              <bdi dir="auto">{authorName}</bdi>
             </Link>
-            <span className="truncate text-muted-foreground">@{username}</span>
+            <span className="min-w-0 truncate text-muted-foreground">
+              <bdi>@{username}</bdi>
+            </span>
             <span className="text-muted-foreground">·</span>
             <time
+              dir="ltr"
               className="shrink-0 text-muted-foreground hover:underline"
               dateTime={post.createdAt}
               title={formatFullDate(post.createdAt)}
@@ -399,13 +411,17 @@ export function PostCard({
 
           {showContent &&
             (detailed ? (
-              <p className="mt-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+              <p
+                dir="auto"
+                className="mt-1 text-start text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap"
+              >
                 {post.content}
               </p>
             ) : (
               <Link
                 to={`/post/${post.id}`}
-                className="relative z-10 mt-1 block text-[15px] leading-relaxed break-words whitespace-pre-wrap outline-none focus-visible:underline"
+                dir="auto"
+                className="relative z-10 mt-1 block text-start text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap outline-none focus-visible:underline"
               >
                 {post.content}
               </Link>
@@ -484,7 +500,10 @@ export function PostCard({
           <DialogDescription>
             It will appear in your followers&apos; feeds as a repost.
           </DialogDescription>
-          <blockquote className="line-clamp-4 rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">
+          <blockquote
+            dir="auto"
+            className="line-clamp-4 rounded-xl border bg-muted/40 p-3 text-start text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-muted-foreground"
+          >
             {post.content || "Media post"}
           </blockquote>
           {repostError && <InlineError message={repostError} />}

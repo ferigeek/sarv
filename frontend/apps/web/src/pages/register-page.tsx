@@ -218,10 +218,11 @@ export function RegisterPage() {
             <Input
               id="register-name"
               name="displayName"
+              dir="auto"
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
               placeholder="How people will see you"
-              className="h-12 rounded-xl bg-background"
+              className="h-12 rounded-xl bg-background text-start"
             />
           </div>
 
@@ -287,11 +288,12 @@ export function RegisterPage() {
             <Label htmlFor="register-bio">Bio</Label>
             <Textarea
               id="register-bio"
+              dir="auto"
               value={bio}
               onChange={(event) => setBio(event.target.value)}
               placeholder="Tell people a little about yourself"
               maxLength={255}
-              className="min-h-24 rounded-xl bg-background"
+              className="min-h-24 rounded-xl bg-background text-start"
             />
           </div>
 
@@ -299,11 +301,12 @@ export function RegisterPage() {
             <Label htmlFor="register-location">Location</Label>
             <Input
               id="register-location"
+              dir="auto"
               value={locationValue}
               onChange={(event) => setLocationValue(event.target.value)}
               placeholder="Where are you based?"
               maxLength={30}
-              className="h-12 rounded-xl bg-background"
+              className="h-12 rounded-xl bg-background text-start"
             />
           </div>
 

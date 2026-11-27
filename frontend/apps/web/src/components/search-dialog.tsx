@@ -139,11 +139,12 @@ export function SearchDialog({
               className="shrink-0 text-muted-foreground"
             />
             <Input
+              dir="auto"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search Sarv"
               autoFocus
-              className="h-10 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+              className="h-10 rounded-none border-0 bg-transparent px-0 text-start shadow-none focus-visible:ring-0"
             />
             {loading && (
               <HugeiconsIcon
@@ -230,7 +231,7 @@ export function SearchDialog({
                         key={person.id}
                         type="button"
                         onClick={() => select(`/profile/${person.id}`)}
-                        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+                        className="flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
                       >
                         <UserAvatar
                           profilePictureId={person.profilePictureId}
@@ -239,10 +240,10 @@ export function SearchDialog({
                         />
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-bold">
-                            {person.displayName}
+                            <bdi dir="auto">{person.displayName}</bdi>
                           </span>
                           <span className="block truncate text-sm text-muted-foreground">
-                            @{person.username}
+                            <bdi>@{person.username}</bdi>
                           </span>
                         </span>
                       </button>
@@ -278,15 +279,21 @@ export function SearchDialog({
                         key={post.id}
                         type="button"
                         onClick={() => select(`/post/${post.id}`)}
-                        className="block w-full px-4 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+                        className="block w-full px-4 py-3 text-start transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
                       >
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <div
+                          dir="ltr"
+                          className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                        >
                           <HugeiconsIcon icon={UserIcon} size={13} />
                           User {post.userId}
                           <span>·</span>
                           <span>{formatPostDate(post.createdAt)}</span>
                         </div>
-                        <p className="mt-1 line-clamp-2 text-sm whitespace-pre-wrap">
+                        <p
+                          dir="auto"
+                          className="mt-1 line-clamp-2 text-start text-sm [overflow-wrap:anywhere] whitespace-pre-wrap"
+                        >
                           {post.content ||
                             (post.postCategory === "REPOST"
                               ? "Repost"

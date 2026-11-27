@@ -253,10 +253,11 @@ export function ComposeDialog({
                 setContent(event.target.value)
                 setError("")
               }}
+              dir="auto"
               placeholder={placeholder}
               maxLength={MAX_POST_LENGTH}
               autoFocus
-              className="min-h-28 resize-none border-0 bg-transparent px-0 py-1 text-lg shadow-none focus-visible:ring-0"
+              className="min-h-28 resize-none border-0 bg-transparent px-0 py-1 text-start text-lg shadow-none focus-visible:ring-0"
             />
           </div>
 
@@ -269,12 +270,17 @@ export function ComposeDialog({
               ) : original ? (
                 <>
                   <p className="text-sm font-semibold">
-                    {originalAuthor?.displayName ?? `User ${original.userId}`}{" "}
-                    <span className="font-normal text-muted-foreground">
+                    <bdi>
+                      {originalAuthor?.displayName ?? `User ${original.userId}`}
+                    </bdi>{" "}
+                    <bdi className="font-normal text-muted-foreground">
                       @{originalAuthor?.username ?? `user${original.userId}`}
-                    </span>
+                    </bdi>
                   </p>
-                  <p className="mt-1 line-clamp-4 text-sm whitespace-pre-wrap text-muted-foreground">
+                  <p
+                    dir="auto"
+                    className="mt-1 line-clamp-4 text-start text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-muted-foreground"
+                  >
                     {original.content || "(no text)"}
                   </p>
                 </>

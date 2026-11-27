@@ -366,24 +366,34 @@ export function ProfilePage() {
           </div>
         </div>
 
-        <div className="mt-3">
-          <h2 className="text-2xl leading-tight font-bold">
+        <div className="mt-3 min-w-0">
+          <h2
+            dir="auto"
+            className="text-start text-2xl leading-tight font-bold [overflow-wrap:anywhere]"
+          >
             {profile.displayName}
           </h2>
-          <p className="text-sm text-muted-foreground">@{profile.username}</p>
+          <p className="text-sm text-muted-foreground">
+            <bdi>@{profile.username}</bdi>
+          </p>
         </div>
 
         {profile.bio && (
-          <p className="mt-3 text-[15px] leading-relaxed whitespace-pre-wrap">
+          <p
+            dir="auto"
+            className="mt-3 text-start text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap"
+          >
             {profile.bio}
           </p>
         )}
 
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {profile.location && (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
               <HugeiconsIcon icon={Location01Icon} size={16} />
-              {profile.location}
+              <bdi dir="auto" className="[overflow-wrap:anywhere]">
+                {profile.location}
+              </bdi>
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
@@ -520,9 +530,10 @@ export function ProfilePage() {
               <Label htmlFor="profile-name">Display name</Label>
               <Input
                 id="profile-name"
+                dir="auto"
                 value={displayName}
                 onChange={(event) => setDisplayName(event.target.value)}
-                className="h-11 rounded-xl"
+                className="h-11 rounded-xl text-start"
               />
             </div>
 
@@ -530,10 +541,11 @@ export function ProfilePage() {
               <Label htmlFor="profile-bio">Bio</Label>
               <Textarea
                 id="profile-bio"
+                dir="auto"
                 value={bio}
                 onChange={(event) => setBio(event.target.value)}
                 maxLength={255}
-                className="min-h-24 rounded-xl"
+                className="min-h-24 rounded-xl text-start"
               />
             </div>
 
@@ -541,10 +553,11 @@ export function ProfilePage() {
               <Label htmlFor="profile-location">Location</Label>
               <Input
                 id="profile-location"
+                dir="auto"
                 value={location}
                 onChange={(event) => setLocation(event.target.value)}
                 maxLength={30}
-                className="h-11 rounded-xl"
+                className="h-11 rounded-xl text-start"
               />
             </div>
 

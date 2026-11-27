@@ -22,7 +22,7 @@ export function UserSummaryRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-start focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <UserAvatar
           profilePictureId={user.profilePictureId}
@@ -31,10 +31,10 @@ export function UserSummaryRow({
         />
         <span className="min-w-0">
           <span className="block truncate text-sm font-bold">
-            {user.displayName}
+            <bdi dir="auto">{user.displayName}</bdi>
           </span>
           <span className="block truncate text-sm text-muted-foreground">
-            @{user.username}
+            <bdi>@{user.username}</bdi>
           </span>
         </span>
       </button>

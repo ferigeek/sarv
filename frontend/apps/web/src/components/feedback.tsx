@@ -28,9 +28,16 @@ export function PageHeader({
     >
       {back}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-xl font-bold tracking-tight">{title}</h1>
+        <h1
+          dir="auto"
+          className="truncate text-start text-xl font-bold tracking-tight"
+        >
+          {title}
+        </h1>
         {subtitle && (
-          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+          <p dir="auto" className="truncate text-xs text-muted-foreground">
+            {subtitle}
+          </p>
         )}
       </div>
       {action}
@@ -72,7 +79,12 @@ export function ErrorState({
         size={26}
         className="text-destructive"
       />
-      <p className="max-w-sm text-sm text-muted-foreground">{message}</p>
+      <p
+        dir="auto"
+        className="max-w-sm text-start text-sm [overflow-wrap:anywhere] text-muted-foreground"
+      >
+        {message}
+      </p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
           Try again
@@ -93,9 +105,14 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
-      <p className="text-lg font-semibold">{title}</p>
+      <p dir="auto" className="text-start text-lg font-semibold">
+        {title}
+      </p>
       {description && (
-        <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+        <p
+          dir="auto"
+          className="max-w-sm text-start text-sm leading-relaxed [overflow-wrap:anywhere] text-muted-foreground"
+        >
           {description}
         </p>
       )}
@@ -126,7 +143,8 @@ export function InlineError({ message }: { message: string }) {
   return (
     <p
       role="alert"
-      className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+      dir="auto"
+      className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-start text-sm [overflow-wrap:anywhere] text-destructive"
     >
       {message}
     </p>

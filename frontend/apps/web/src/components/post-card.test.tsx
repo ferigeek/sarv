@@ -59,10 +59,16 @@ const post: PostResponse = {
   commentCount: 3,
 }
 
-function renderCard(detailed = false) {
+function renderCard({
+  card = post,
+  detailed = false,
+}: {
+  card?: PostResponse
+  detailed?: boolean
+} = {}) {
   return render(
     <MemoryRouter>
-      <PostCard post={post} detailed={detailed} />
+      <PostCard post={card} detailed={detailed} />
       <LocationDisplay />
     </MemoryRouter>
   )
@@ -130,11 +136,25 @@ describe("post card", () => {
   })
 
   it("does not add a self-link on the detailed post view", () => {
-    renderCard(true)
+    renderCard({ detailed: true })
 
     expect(
       screen.queryByRole("link", { name: /^View post by/ })
     ).not.toBeInTheDocument()
+  })
+
+  it("marks user-written content as automatically bidirectional", async () => {
+    const rtlPost: PostResponse = {
+      ...post,
+      id: 8,
+      content: "این یک پست فارسی است.\nThis line remains readable.",
+    }
+    renderCard({ card: rtlPost })
+
+    const content = await screen.findByText(/این یک پست فارسی است/)
+    expect(content).toHaveAttribute("dir", "auto")
+    expect(content).toHaveClass("text-start")
+    expect(content).toHaveClass("[overflow-wrap:anywhere]")
   })
 
   it("adds and removes a like using server counts", async () => {
