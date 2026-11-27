@@ -165,6 +165,22 @@ npm run build
 
 ---
 
+## Ports and URLs
+
+| Context | URL |
+|---|---|
+| API (local development) | `http://localhost:8001` — start with `uv run uvicorn app.main:app --reload --port 8001` |
+| API (Docker) | `http://localhost:8001` (Compose maps `8001:8001`) |
+| Dashboard (local) | `http://localhost:5173` (`npm run dev`) |
+| Dashboard (Docker) | `http://localhost:3002` |
+| Swagger UI | `http://localhost:8001/docs` |
+
+The dashboard's Vite dev proxy targets `http://localhost:8001`, so the API
+must listen on port 8001 during local development. In Docker the dashboard
+and API are same-origin behind nginx, so no proxy port is involved.
+
+---
+
 ## Configuration
 
 | Variable | Default | Description |
@@ -184,6 +200,9 @@ npm run build
 
 The report engine opens transactions with `default_transaction_read_only=on`,
 so an accidental write to `sarv` fails at the database level.
+
+The dashboard honors `VITE_API_BASE_URL` to override the API origin; leave it
+unset to use same-origin `/api`.
 
 ---
 
@@ -420,6 +439,17 @@ Coverage includes:
 
 `.github/workflows/analytics.yml` runs the suite on changes under
 `intelligence/analytics/**`.
+
+---
+
+## Notes
+
+- The default report range is the last seven days. Data outside the selected
+  window is excluded, so a range with no events shows empty charts and zero
+  KPIs.
+- All timestamps and hour-of-day reports are UTC, matching the API.
+- `vite preview` and opening `dist/index.html` directly do not proxy `/api`;
+  use `npm run dev` for local development.
 
 ---
 

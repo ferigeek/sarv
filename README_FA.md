@@ -35,6 +35,18 @@ Analytics --> DB
 
 ---
 
+## سرویس‌ها
+
+| سرویس | مسیر | توضیحات | پورت |
+|---|---|---|---|
+| بک‌اند اصلی | `backend/` | کاربران، احراز هویت، پست‌ها، واکنش‌ها، دنبال‌کردن، رسانه، فید (Spring Boot) | `8080` |
+| توصیه‌گر | `intelligence/recommendation/` | سرویس رتبه‌بندی فید (FastAPI) | `8000` |
+| API تحلیل داده | `intelligence/analytics/analytics-api/` | گزارش‌های داشبورد + احراز هویت JWT (FastAPI) | `8001` |
+| رابط تحلیل داده | `intelligence/analytics/analytics-ui/` | داشبورد تحلیلی React (تم روشن/تیره/سیستم) | `3002` |
+| فرانت‌اند | `frontend/` | وب‌کلاینت کاربر (Vue 3 و TypeScript) | `3000` |
+
+---
+
 مستندات کامل پروژه، شامل جزئیات معماری، طراحی پایگاه داده و جریان‌های سیستم، در GitHub Pages در دسترس است:
 
 https://ferigeek.github.io/sarv/

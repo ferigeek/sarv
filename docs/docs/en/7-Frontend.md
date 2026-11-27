@@ -263,4 +263,6 @@ docker compose up --build
 - Hot topics and platform news content (static lists in `HotTopicsPanel.vue:7`, `PlatformNewsPanel.vue:8` — analytics/topics API is planned, not built).
 - Post edit/delete from the UI (API wrappers exist in `api/posts.ts:27`, no UI controls yet).
 
+A separate **React admin analytics dashboard** exists in `intelligence/analytics/analytics-ui/` (light/dark/system themes) and is documented in [8-Analytics.md](./8-Analytics.md). It is unrelated to the hot-topics panel above.
+
 See also [5-Backend.md](./5-Backend.md), [3-Architecture.md](./3-Architecture.md), and [6-Recommendation.md](./6-Recommendation.md).

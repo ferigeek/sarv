@@ -82,7 +82,7 @@ This software system is divided into separate components, each with specific res
     - Collecting and storing user behavioral events (logs)
 - An intelligence layer responsible for processing system data and producing analytical and machine learning-based outputs. This layer is divided into two main components:
     - A recommendation service that ranks and scores posts based on user behavior, post features, and interaction history in order to generate personalized feeds
-    - An analytics service that processes historical user data in batch mode to extract system-wide insights such as active users, peak activity hours, trending posts, and engagement metrics
+    - An analytics service that processes historical user data to extract system-wide insights such as active users, peak activity hours, trending posts, and engagement metrics (implemented as on-demand read-only reports — see [8-Analytics.md](./8-Analytics.md))
 - A database layer responsible for persistent storage of all core system data, including users, posts, interactions, and behavioral logs
 - An infrastructure and monitoring layer responsible for system observability, performance tracking, and operational metrics collection
 

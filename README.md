@@ -35,6 +35,18 @@ Analytics --> DB
 
 ---
 
+## Services
+
+| Service | Path | Description | Port |
+|---|---|---|---|
+| Core Backend | `backend/` | Users, auth, posts, reactions, follows, media, feed (Spring Boot) | `8080` |
+| Recommendation | `intelligence/recommendation/` | Feed ranking service (FastAPI) | `8000` |
+| Analytics API | `intelligence/analytics/analytics-api/` | Dashboard reports + JWT auth (FastAPI) | `8001` |
+| Analytics UI | `intelligence/analytics/analytics-ui/` | React analytics dashboard (light/dark/system theme) | `3002` |
+| Frontend | `frontend/` | User web client (Vue 3 + TypeScript) | `3000` |
+
+---
+
 The full documentation, including architecture details, database design, and system workflows, is available on GitHub Pages:
 
 https://ferigeek.github.io/sarv/

@@ -358,6 +358,8 @@ social-network-platform/
 ├── intelligence/
 │   ├── recommendation/
 │   └── analytics/
+│       ├── analytics-api/ # API تحلیل رفتار (FastAPI)
+│       └── analytics-ui/  # داشبورد تحلیل رفتار (React)
 │
 ├── docs/
 |

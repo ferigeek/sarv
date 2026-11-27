@@ -18,3 +18,4 @@
 | [Backend](5-Backend.md) | Core backend implementation |
 | [Recommendation](6-Recommendation.md) | Recommendation service (feed ranking) |
 | [Frontend](7-Frontend.md) | Web client implementation (Vue 3 + Vite, AI-generated) |
+| [Analytics](8-Analytics.md) | Analytics service and dashboard (reports API + React UI) |

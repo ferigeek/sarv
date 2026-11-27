@@ -264,4 +264,6 @@ docker compose up --build
 - محتوای موضوعات داغ و اخبار پلتفرم (فهرست‌های ثابت در `HotTopicsPanel.vue:7` و `PlatformNewsPanel.vue:8` — API تحلیل/موضوعات برنامه‌ریزی‌شده و ساخته‌نشده است).
 - ویرایش/حذف پست از رابط کاربری (لافاصله‌های API در `api/posts.ts:27` هست ولی دکمه‌ای در UI نیست).
 
+یک **داشبورد تحلیلی React جداگانه برای مدیر** در `intelligence/analytics/analytics-ui/` وجود دارد (با تم روشن/تیره/سیستم) که در [8-Analytics.md](./8-Analytics.md) مستند شده است. این داشبورد به پنل موضوعات داغ بالا مربوط نیست.
+
 همچنین به [5-Backend.md](./5-Backend.md)، [3-Architecture.md](./3-Architecture.md) و [6-Recommendation.md](./6-Recommendation.md) مراجعه کنید.

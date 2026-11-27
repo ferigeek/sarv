@@ -166,6 +166,14 @@ The following index was added by migration `V8`:
 - event_logs (session_id, created_at) — session-timeline grouping (pairing impression rows with dwell rows, per-session aggregates)
 
 ---
+## Analytics Database
+
+In addition to the main `sarv` database, a separate `sarv_analytics` database stores the accounts used by the analytics dashboard. It is accessed with the same PostgreSQL user and contains a single table:
+
+- `dashboard_users` — dashboard login accounts (`username`, `password_hash`, `is_active`, `created_at`, `last_login_at`), managed through the analytics API's JWT registration/login.
+
+Report queries read `event_logs` and `users` directly from `sarv`; no platform data is copied into `sarv_analytics`.
+
 ## Notes
 
 - Event logs are designed for machine learning and recommendation systems

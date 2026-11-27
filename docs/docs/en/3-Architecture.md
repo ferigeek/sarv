@@ -55,7 +55,7 @@ Whenever content ranking is required, the backend sends the necessary informatio
 
 > **Note:** the integration between the Core Backend and the Recommendation Service is now implemented (`GET /api/feed/recommended` → `GET http://recommendation:8000/feed?user_id=&page=&size=` via `RestClient` with graceful fallback). The sequence diagram below depicts the smart-feed flow.
 
-Communication with the Analytics Subsystem is performed asynchronously. User behavior events are recorded during system operation, while analytical processing is executed later in separate workflows. This prevents analytical workloads from increasing request latency for end users.
+The Analytics Subsystem does not sit in the request path. User behavior events are recorded during system operation, and the analytics API aggregates them on demand with read-only queries, so analytical workloads never increase request latency for end users.
 
 The Monitoring Subsystem operates outside the primary request-processing path and continuously collects operational metrics from the various services.
 
@@ -108,9 +108,9 @@ Since this subsystem does not maintain persistent internal state, multiple insta
 ---
 ## Analytics Subsystem
 
-The Analytics Subsystem is responsible for processing user behavior data and generating statistical insights for administrators. It is **implemented** as an offline Python (FastAPI) service that queries `event_logs`/`users` read-only and keeps dashboard accounts in a separate `sarv_analytics` database — see [8-Analytics.md](./8-Analytics.md).
+The Analytics Subsystem is responsible for processing user behavior data and generating statistical insights for administrators. It is **implemented** as a read-only Python (FastAPI) service that queries `event_logs`/`users`, keeps dashboard accounts in a separate `sarv_analytics` database, and serves a React dashboard — see [8-Analytics.md](./8-Analytics.md).
 
-Unlike the Recommendation System, which operates directly within user-facing workflows, the Analytics Subsystem functions asynchronously and does not affect request response times.
+Unlike the Recommendation System, which operates directly within user-facing workflows, the Analytics Subsystem runs outside the request path and queries the database on demand, so it does not affect request response times.
 
 User activities such as content views, likes, comments, and follow actions are recorded during normal system operation in the `event_logs` table. The analytics API aggregates them on demand for the selected time range.
 
@@ -153,6 +153,6 @@ As a result, each category of data is stored in the environment most suitable fo
 | Event logging (`event_logs`) | Implemented — 13 event types incl. `REGISTER` and `QUOTE_POST`; `REQUEST_FEED` with `metadata {feed_type}`; post dwell via `POST /api/posts/{id}/dwell` (`VIEW_POST` with `metadata {duration_ms, source}`) grouped by tab-scoped `session_id` (V8 index) |
 | Feed generation (chronological / smart feed) | Implemented — `GET /api/feed/chronological` and `GET /api/feed/recommended` with `Page<PostResponse>` and graceful fallback |
 | Backend ↔ Recommendation integration | Implemented — `RestClient` (`recommendation.base-url` / `RECOMMENDATION_URL`, 1500 ms timeout), `RecommendationClient` → `GET /feed?user_id=&page=&size=`, hydration via `findAllByIdsFiltered`, healthcheck on `GET /health` |
-| Analytics subsystem | Implemented — offline FastAPI service: activity, event breakdown, engagement, peak hours, viewing time, most-active leaderboard (see [8-Analytics.md](./8-Analytics.md)) |
+| Analytics subsystem | Implemented — read-only FastAPI service and React dashboard: activity, event breakdown, engagement, peak hours, viewing time, most-active leaderboard (see [8-Analytics.md](./8-Analytics.md)) |
 | Monitoring (Prometheus / Grafana) | Implemented — actuator `prometheus` endpoint scraped; dashboards provisioned |
 | Redis (caching / rate limiting) | Declared + running (exporter scraped), unused by application code |

@@ -303,7 +303,9 @@ social-network-platform/
 │
 ├── intelligence/          # Data Processing & Intelligent Services (Python)
 │   ├── recommendation/    # Smart Ranking & Personalized Feed Algorithms
-│   └── analytics/         # Offline Log Processing & User Behavior Metrics
+│   └── analytics/
+│       ├── analytics-api/ # Behavior Analytics API (FastAPI)
+│       └── analytics-ui/  # Behavior Analytics Dashboard (React)
 │
 ├── docs/                  # Project Documentation & Markdown files (MkDocs)
 │

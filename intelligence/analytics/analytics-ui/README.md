@@ -47,6 +47,16 @@ npm run preview  # preview the production build
 
 - `VITE_API_BASE_URL` — optional base URL for the API. Leave unset to use
   same-origin `/api` (recommended with the Vite proxy or nginx).
+- The Vite proxy targets `http://localhost:8001`, so run the API on port 8001
+  during development (`uv run uvicorn app.main:app --reload --port 8001`).
+
+## Notes
+
+- The default report range is the last seven days; data outside the selected
+  window is excluded, so an empty range shows zero KPIs.
+- All timestamps and hour-of-day reports are UTC.
+- `vite preview` and opening `dist/index.html` directly do not proxy `/api` —
+  use `npm run dev` for local development.
 
 ## Production
 
