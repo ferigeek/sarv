@@ -43,7 +43,7 @@ Analytics --> DB
 | توصیه‌گر | `intelligence/recommendation/` | سرویس رتبه‌بندی فید (FastAPI) | `8000` |
 | API تحلیل داده | `intelligence/analytics/analytics-api/` | گزارش‌های داشبورد + احراز هویت JWT (FastAPI) | `8001` |
 | رابط تحلیل داده | `intelligence/analytics/analytics-ui/` | داشبورد تحلیلی React (تم روشن/تیره/سیستم) | `3002` |
-| فرانت‌اند | `frontend/` | وب‌کلاینت کاربر (Vue 3 و TypeScript) | `3000` |
+| فرانت‌اند | `frontend/` | وب‌کلاینت کاربر (React و TypeScript، تم روشن/تیره/سیستم) | `3000` |
 
 ---
 

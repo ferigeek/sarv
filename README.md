@@ -43,7 +43,7 @@ Analytics --> DB
 | Recommendation | `intelligence/recommendation/` | Feed ranking service (FastAPI) | `8000` |
 | Analytics API | `intelligence/analytics/analytics-api/` | Dashboard reports + JWT auth (FastAPI) | `8001` |
 | Analytics UI | `intelligence/analytics/analytics-ui/` | React analytics dashboard (light/dark/system theme) | `3002` |
-| Frontend | `frontend/` | User web client (Vue 3 + TypeScript) | `3000` |
+| Frontend | `frontend/` | User web client (React + TypeScript, light/dark/system themes) | `3000` |
 
 ---
 

@@ -17,5 +17,5 @@
 | [Database](4-Database.md) | Database design and schema |
 | [Backend](5-Backend.md) | Core backend implementation |
 | [Recommendation](6-Recommendation.md) | Recommendation service (feed ranking) |
-| [Frontend](7-Frontend.md) | Web client implementation (Vue 3 + Vite, AI-generated) |
+| [Frontend](7-Frontend.md) | Web client implementation (React + Vite, light/dark/system themes) |
 | [Analytics](8-Analytics.md) | Analytics service and dashboard (reports API + React UI) |

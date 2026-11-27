@@ -15,7 +15,7 @@ There are four main services:
 - Core Backend: Handles the core business logic, and manages data, posts, users, and authentication. This is the service that communicates with the clients, created with Spring Boot and Java.
 - Recommendation: Generates the feed and recommends posts to the users. Created using FastAPI and Python.
 - Analytics: Generates reports about platform usage, such as active users, hot topics, influential people, and peak usage. Implemented in Python with FastAPI and a React dashboard.
-- Frontend: The web client for the platform, created with Vue 3, TypeScript, and Vite.
+- Frontend: The web client for the platform, created with React, TypeScript, Vite, and shadcn/ui.
 
 ## Other components
 - PostgreSQL: Main database of the system.

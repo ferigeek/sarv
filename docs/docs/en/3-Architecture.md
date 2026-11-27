@@ -20,7 +20,7 @@ A Monitoring Subsystem is also included to collect operational metrics and provi
 ```mermaid
 graph TD
     Client(Client / User)
-    Frontend(Frontend / Vue SPA)
+    Frontend(Frontend / React SPA)
     LocalFileStorage[(Local File Storage / uploads directory)]
     Monitoring(Monitoring System / planned)
 
@@ -81,7 +81,7 @@ When generating a feed, the backend either serves a chronological feed (`GET /ap
 
 ## Frontend (Web Client)
 
-The Frontend is the web client of the platform — a Vue 3 + TypeScript single-page application (Vite, Pinia, Axios) served by nginx and deployed as the `frontend` service in `docker-compose.yaml` (`3000:80`, proxying same-origin `/api/` to the Core Backend). Unlike the backend and recommendation services, it was written using AI agents against `frontend/Design.md` and the backend API contracts.
+The Frontend is the web client of the platform — a React 19 + TypeScript single-page application (Vite, React Router, Tailwind CSS, shadcn/ui primitives) served by nginx and deployed as the `frontend` service in `docker-compose.yaml` (`3000:80`, proxying same-origin `/api/` to the Core Backend). It supports system, light, and dark themes and uses a responsive three-column timeline layout.
 
 Users never call the Core Backend directly in normal use: the browser loads the SPA, which performs login/registration, stores the JWT in `localStorage`, attaches it as `Authorization: Bearer <token>`, and renders feed, posts, profiles, search, and media upload flows. Its implementation is documented in detail in [7-Frontend.md](./7-Frontend.md).
 
@@ -148,7 +148,7 @@ As a result, each category of data is stored in the environment most suitable fo
 | Component | Status |
 |-----------|--------|
 | Core Backend (users, auth, posts, reactions, follows, media) | Implemented |
-| Frontend web client (auth, feed tabs, posts, reactions, profiles, search, media) | Implemented (AI-generated; topics/news content still placeholder — see [7-Frontend.md](./7-Frontend.md)) |
+| Frontend web client (auth, feed tabs, posts, reactions, profiles, search, media, themes) | Implemented in React — see [7-Frontend.md](./7-Frontend.md) |
 | Media storage on local filesystem | Implemented |
 | Event logging (`event_logs`) | Implemented — 13 event types incl. `REGISTER` and `QUOTE_POST`; `REQUEST_FEED` with `metadata {feed_type}`; post dwell via `POST /api/posts/{id}/dwell` (`VIEW_POST` with `metadata {duration_ms, source}`) grouped by tab-scoped `session_id` (V8 index) |
 | Feed generation (chronological / smart feed) | Implemented — `GET /api/feed/chronological` and `GET /api/feed/recommended` with `Page<PostResponse>` and graceful fallback |
