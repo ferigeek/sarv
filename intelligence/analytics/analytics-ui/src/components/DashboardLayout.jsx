@@ -224,7 +224,7 @@ export function DashboardLayout() {
         <Drawer
           placement="left"
           open={drawerOpen}
-          width={260}
+          size={260}
           onClose={() => setDrawerOpen(false)}
           styles={{
             body: {
@@ -247,7 +247,7 @@ export function DashboardLayout() {
           title="Report filters"
           placement="right"
           open={filtersOpen}
-          width={320}
+          size={320}
           onClose={() => setFiltersOpen(false)}
         >
           <RangeControls vertical />

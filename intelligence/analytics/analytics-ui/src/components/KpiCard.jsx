@@ -10,7 +10,7 @@ export function KpiCard({ title, value, icon, caption, loading = false, suffix }
             title={title}
             value={value ?? '—'}
             suffix={suffix}
-            valueStyle={{ fontSize: 24, fontWeight: 600, lineHeight: 1.2 }}
+            styles={{ content: { fontSize: 24, fontWeight: 600, lineHeight: 1.2 } }}
           />
           {caption ? (
             <Typography.Text type="secondary" className="kpi-card-caption">
