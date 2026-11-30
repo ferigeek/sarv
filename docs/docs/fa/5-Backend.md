@@ -41,7 +41,7 @@
 بک‌اند از معماری لایه‌ای پیروی می‌کند. ریشه سورس در `backend/src/main/java/com/github/ferigeek/sarv/` قرار دارد:
 
 ```
-controller/   نقاط پایانی REST (Auth, User, Follow, Post, Reaction, Media, Feed)
+controller/   نقاط پایانی REST (Auth, User, Follow, Post, Reaction, Media, Feed, Topic)
 service/      منطق کسب‌وکار (Auth, User, Follow, Post, Reaction, Media, Feed,
               CustomUserDetails, LocalStorage, واسط ObjectStorage)
 repository/   مخزن‌های Spring Data JPA
@@ -50,8 +50,8 @@ entity/type/  Enum ها (PostCategory, EventType, Gender, UserStatus)
 dto/          اشیای انتقال داده request/ و response/
 security/     SecurityConfig, JwtUtil, JwtAuthFilter, OpenApiConfig
 exception/    استثناهای سفارشی + GlobalExceptionHandler
-client/       RecommendationClient + RecommendationResponse (رتبه‌بندی فید)
-config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
+client/       RecommendationClient + AnalyticsClient (رتبه‌بندی فید و موضوعات داغ)
+config/       RestClientConfig (کلاینت‌های HTTP توصیه‌گر و تحلیل داده)
 ```
 
 درخواست‌های HTTP ابتدا در لایه کنترلر پردازش می‌شوند؛ جایی که احراز هویت، اعتبارسنجی و کنترل دسترسی انجام می‌گیرد. منطق کسب‌وکار در لایه سرویس و ذخیره‌سازی و بازیابی داده‌ها از طریق لایه مخزن انجام می‌شود.
@@ -182,6 +182,26 @@ config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
 
 هر دو نقطه پایانی `REQUEST_FEED` را با `metadata {feed_type: chronological|recommended}` برای تحلیل ثبت می‌کنند؛ به بخش ثبت رویداد مراجعه کنید.
 
+### موضوعات (`/api/topics`)
+
+| متد | مسیر | احراز هویت | توضیح |
+|--------|------|------|-------------|
+| GET | `/api/topics/hot` | bearer | پنج عبارت مهم پست‌ها از Analytics همراه با تعداد پست‌های هر عبارت |
+
+```json
+{
+  "topics": [
+    { "term": "python", "documentFrequency": 17 }
+  ]
+}
+```
+
+این نقطه پایانی برای همه کاربران احراز هویت‌شده پلتفرم در دسترس است.
+`AnalyticsClient` مسیر `GET /api/analytics/public/topics` را درخواست می‌کند؛
+محدودیت پنج موضوع، بازه هفت‌روزه، محاسبه TF-IDF و کش Redis متعلق به Analytics
+است. بک‌اند جزئیات داخلی کش را نمی‌خواند و تکرار نمی‌کند. تایم‌اوت یا خطای
+سرویس بالادستی `502 Bad Gateway` برمی‌گرداند و بقیه برنامه در دسترس می‌ماند.
+
 ### رسانه (`/api/media`)
 
 | متد | مسیر | احراز هویت | توضیح |
@@ -244,6 +264,7 @@ config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
 | اعتبارنامه نادرست / شکست احراز هویت | `401 Unauthorized` |
 | متد HTTP اشتباه روی مسیر موجود | `405 Method Not Allowed` |
 | خطای فرارکرده سرویس توصیه‌گر پایین‌دستی | `502 Bad Gateway` |
+| در دسترس نبودن Analytics هنگام بارگذاری موضوعات داغ | `502 Bad Gateway` |
 | خطای ذخیره‌سازی و استثناهای غیرمنتظره | `500 Internal Server Error` |
 
 هر `ProblemDetail` شامل `status`, `title`, `detail` و `instance` (URI درخواست) است. نکته‌ها: نوع رسانه پشتیبانی‌نشده به `400` نگاشت می‌شود (نه `415` معمول)؛ مسیر `502` در حال حاضر از نقاط پایانی فید دست‌نیافتنی است چون `FeedService` خطاهای پایین‌دستی را گرفته و به فید زمانی برمی‌گردد.
@@ -278,6 +299,8 @@ config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
 | `STORAGE_DIR` | دایرکتوری ذخیره‌سازی رسانه (پیش‌فرض `uploads`) |
 | `RECOMMENDATION_URL` | آدرس پایه سرویس توصیه‌گر (پیش‌فرض `http://recommendation:8000`؛ به‌صورت محلی `http://localhost:8000`) |
 | `RECOMMENDATION_TIMEOUT_MS` | تایم‌اوت HTTP فراخوانی توصیه‌گر به میلی‌ثانیه (پیش‌فرض `1500`؛ در تست `500`) |
+| `ANALYTICS_URL` | آدرس پایه API تحلیل داده (پیش‌فرض `http://analytics_api:8001`؛ Compose از همان میزبان استفاده می‌کند) |
+| `ANALYTICS_TIMEOUT_MS` | تایم‌اوت HTTP فراخوانی Analytics به میلی‌ثانیه (پیش‌فرض `2000`؛ در تست `500`) |
 
 آپلود فایل به ۵۰ مگابایت در هر درخواست محدود شده است (`spring.servlet.multipart`).
 
@@ -287,8 +310,8 @@ config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
 
 مجموعه تست شامل موارد زیر است:
 
-- **تست‌های کنترلر** با MockMvc برای همه کنترلرها از جمله `FeedController` (زمانی و پیشنهادی: صفحه‌بندی، احراز هویت، ۴۰۴، ۴۰۵، شکل یکسان `Page<PostResponse>`، نادیده‌گرفتن sort) و `PostController` (پست‌های کاربر، کامنت‌های پست با `sortBy`، پست‌های واکنش‌نشان‌داده‌شده با `filter`، جست‌وجوی پست، اعتبارسنجی، احراز هویت، فراداده صفحه‌بندی).
-- **تست‌های واحد سرویس** برای Auth, User, Follow, Post, Reaction, Media و `Feed` (زمانی: نگاشت مستقل از رتبه، ثبت تعداد بازدید؛ پیشنهادی: هیدراته با حفظ ترتیب رتبه، fallback خالی/استثنا به زمانی، نادیده‌گرفتن `post_id` نامعتبر، فیلتر حذف‌شده، افزایش بازدید فقط پست‌های قابل‌مشاهده، انتشار `UserNotFound`، فراداده total) به‌علاوه `CustomUserDetailsService`.
+- **تست‌های کنترلر** با MockMvc برای همه کنترلرها از جمله `FeedController` (زمانی و پیشنهادی: صفحه‌بندی، احراز هویت، ۴۰۴، ۴۰۵، شکل یکسان `Page<PostResponse>`، نادیده‌گرفتن sort)، `TopicController` (احراز هویت، شکل پاسخ، داده خالی، خطای Analytics) و `PostController` (پست‌های کاربر، کامنت‌های پست با `sortBy`، پست‌های واکنش‌نشان‌داده‌شده با `filter`، جست‌وجوی پست، اعتبارسنجی، احراز هویت، فراداده صفحه‌بندی).
+- **تست‌های واحد سرویس** برای Auth, User, Follow, Post, Reaction, Media و `Feed` (زمانی: نگاشت مستقل از رتبه، ثبت تعداد بازدید؛ پیشنهادی: هیدراته با حفظ ترتیب رتبه، fallback خالی/استثنا به زمانی، نادیده‌گرفتن `post_id` نامعتبر، فیلتر حذف‌شده، افزایش بازدید فقط پست‌های قابل‌مشاهده، انتشار `UserNotFound`، فراداده total) به‌علاوه `CustomUserDetailsService`. `AnalyticsClientTest` نگاشت فیلدهای بالادستی، فهرست خالی و تبدیل خطا را بررسی می‌کند.
 - **تست‌های مخزن** برای فهرست‌های پست (پست‌های کاربر، کامنت‌ها با مرتب‌سازی، پست‌های واکنش‌نشان‌داده‌شده با فیلتر نوع واکنش، جست‌وجوی محتوا)، افزایش شمارنده‌های بازدید/کامنت و صفحه‌بندی.
 - H2 از وابستگی‌های تست حذف شده است. تست‌های JPA روی PostgreSQL واقعی با Testcontainers اجرا می‌شوند: کلاس پایه مشترک `PostgresContainerBase` (در `support/`، ایمیج `postgres:18-alpine`، اتصال با `@ServiceConnection`) برای هر کلاس تست یک کانتینر بالا می‌آورد، Flyway مهاجرت‌های واقعی `V1` تا `V10` را اجرا می‌کند و Hibernate با `ddl-auto=validate` کار می‌کند. اجرای تست‌های بک‌اند به Docker نیاز دارد. `recommendation.base-url=http://localhost:8000` در `src/test/resources/application.properties` شبیه‌سازی شده است.
 
@@ -318,6 +341,7 @@ docker compose up --build
 
 - **تولید فید:** ✅ پیاده‌سازی‌شده — فید زمانی عمومی، فید کاربران دنبال‌شده و فید پیشنهادی با صفحه‌بندی قطعی؛ فیدهای زمانی و دنبال‌شده‌ها زمان مشاهده نشست را نیز ثبت می‌کنند.
 - **یکپارچه‌سازی با سرویس پیشنهاددهی:** ✅ پیاده‌سازی‌شده — به [سرویس توصیه‌گر](./6-Recommendation.md) مراجعه کنید.
+- **یکپارچه‌سازی با Analytics:** ✅ پیاده‌سازی‌شده — مسیر احراز‌شده `GET /api/topics/hot` گزارش ثابت عمومی موضوعات داغ را با تایم‌اوت محدود و رفتار خطای مستقل پروکسی می‌کند.
 - **مانیتورینگ:** ✅ پیاده‌سازی‌شده — Actuator نقاط `health,metrics,prometheus` را اکسپوز می‌کند؛ Prometheus بک‌اند، اکسپورترها، توصیه‌گر و تحلیل داده را اسکرپ می‌کند، Grafana داشبورد دارد و قواعد هشدار فعال‌اند.
 - **یکپارچگی نوشتن:** ✅ پیاده‌سازی‌شده — حذف نرم نویسنده را حفظ می‌کند، پست پنهان قابل تغییر نیست، واکنش‌ها/شمارنده‌ها محدود شده‌اند، ثبت‌نام تراکنشی است و توکن حساب غیرفعال رد می‌شود.
 - **Redis:** API تحلیل داده گزارش موضوعات را کش می‌کند، بک‌اند شناسه‌های صفحات فید زمانی/دنبال‌شده‌ها را برای ۱۵ ثانیه با نسخه‌بندی کش می‌کند و محدودسازی نرخ ورود/ثبت‌نام/آپلود بر پایه Redis است. خطای Redis باعث fail-open می‌شود.

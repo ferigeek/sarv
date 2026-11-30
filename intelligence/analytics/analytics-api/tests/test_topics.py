@@ -1,6 +1,7 @@
 import copy
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -223,6 +224,49 @@ class TopicsEndpointTest(unittest.TestCase):
         response = self._request()
 
         self.assertEqual(response.status_code, 401)
+
+    def test_public_hot_topics_needs_no_admin_auth_and_uses_fixed_window(
+        self,
+    ) -> None:
+        app.dependency_overrides.pop(get_current_user)
+
+        with patch(
+            "app.routers.topics._utcnow",
+            return_value=datetime(2026, 1, 8, 12, 3, 45, tzinfo=UTC),
+        ):
+            response = self.client.get(
+                "/api/analytics/public/topics",
+                params={"start_time": START.isoformat(), "limit": 50},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["limit"], 5)
+        self.assertEqual(
+            body["start_time"],
+            "2026-01-01T12:00:00Z",
+        )
+        self.assertEqual(
+            body["end_time"],
+            "2026-01-08T12:00:00Z",
+        )
+        self.assertEqual(response.headers["X-Cache"], "MISS")
+
+    def test_public_hot_topics_reuses_one_cache_entry_within_bucket(self) -> None:
+        app.dependency_overrides.pop(get_current_user)
+
+        with patch(
+            "app.routers.topics._utcnow",
+            return_value=datetime(2026, 1, 8, 12, 3, 45, tzinfo=UTC),
+        ):
+            first = self.client.get("/api/analytics/public/topics")
+            second = self.client.get("/api/analytics/public/topics")
+
+        self.assertEqual(first.headers["X-Cache"], "MISS")
+        self.assertEqual(second.headers["X-Cache"], "HIT")
+        self.assertEqual(first.json(), second.json())
+        self.assertEqual(len(self.cache.entries), 1)
+        self.assertEqual(len(self.db.queries), 1)
 
 
 if __name__ == "__main__":

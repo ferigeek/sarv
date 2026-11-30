@@ -41,6 +41,7 @@ graph TD
     AnalyticsUI -- HTTP REST --> Analytics
 
     Backend -- HTTP REST --> Recommender
+    Backend -- HTTP REST --> Analytics
     Backend -- Metrics --> Monitoring
 ```
 
@@ -55,7 +56,7 @@ Whenever content ranking is required, the backend sends the necessary informatio
 
 > **Note:** the integration between the Core Backend and the Recommendation Service is now implemented (`GET /api/feed/recommended` → `GET http://recommendation:8000/feed?user_id=&page=&size=` via `RestClient` with graceful fallback). The sequence diagram below depicts the smart-feed flow.
 
-The Analytics Subsystem does not sit in the request path. User behavior events are recorded during system operation, and the analytics API aggregates them on demand with read-only queries, so analytical workloads never increase request latency for end users.
+The Analytics Subsystem is not part of feed generation. User behavior events are recorded during system operation, and the analytics API aggregates them on demand with read-only queries. Its one user-facing integration is the optional hot-topics rail: the Core Backend requests the fixed, Redis-cached report on behalf of an authenticated user. Because that request is independent of the feed and bounded by a short timeout, an Analytics failure degrades only the widget.
 
 The Monitoring Subsystem operates outside the primary request-processing path and continuously collects operational metrics from the various services. See [`monitoring/README.md`](../../../monitoring/README.md) for targets, alerts, and dashboard validation.
 
@@ -110,7 +111,7 @@ Since this subsystem does not maintain persistent internal state, multiple insta
 
 The Analytics Subsystem is responsible for processing user behavior data and generating statistical insights for administrators. It is **implemented** as a read-only Python (FastAPI) service that queries `event_logs`/`users`, keeps dashboard accounts in a separate `sarv_analytics` database, and serves a React dashboard — see [8-Analytics.md](./8-Analytics.md).
 
-Unlike the Recommendation System, which operates directly within user-facing workflows, the Analytics Subsystem runs outside the request path and queries the database on demand, so it does not affect request response times.
+Unlike the Recommendation System, which participates in feed generation, the Analytics Subsystem normally runs outside user-facing workflows. Its fixed hot-topics report is the exception: the Core Backend proxies it for the sidebar, using the Analytics-owned Redis cache and a bounded HTTP timeout. The main feed does not wait for this report, and Analytics failures do not affect feed availability.
 
 User activities such as content views, likes, comments, and follow actions are recorded during normal system operation in the `event_logs` table. The analytics API aggregates them on demand for the selected time range.
 
@@ -154,6 +155,7 @@ As a result, each category of data is stored in the environment most suitable fo
 | Feed generation (chronological / following / smart feed) | Implemented — `GET /api/feed/chronological`, `GET /api/feed/following`, and `GET /api/feed/recommended` with `Page<PostResponse>` and graceful fallback |
 | Backend ↔ Recommendation integration | Implemented — `RestClient` (`recommendation.base-url` / `RECOMMENDATION_URL`, 1500 ms timeout), `RecommendationClient` → `GET /feed?user_id=&page=&size=`, hydration via `findAllByIdsFiltered`, healthcheck on `GET /health` |
 | Analytics subsystem | Implemented — read-only FastAPI service and React dashboard: activity, event breakdown, TF-IDF post topics, engagement, peak hours, viewing time, most-active leaderboard, plus Redis-cached topic reports (see [8-Analytics.md](./8-Analytics.md)) |
+| Backend ↔ Analytics integration | Implemented — `GET /api/topics/hot` authenticates a general user, then `AnalyticsClient` requests the fixed five-topic, seven-day report from `GET /api/analytics/public/topics` with a configurable timeout; failures return `502` without affecting feeds |
 | Monitoring (Prometheus / Grafana) | Implemented — backend and analytics metrics scraped, dashboards provisioned, alert rules loaded |
 | Write integrity | Implemented — account status checked on existing tokens, soft-deleted posts immutable, constrained reactions/counters, transactional registration, owner-scoped media |
 | Redis (caching / rate limiting) | Analytics topic caching, 15-second versioned feed-page caching, and fixed-window auth/upload rate limiting; Redis failures fail open |

@@ -1,6 +1,6 @@
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import ValidationError
@@ -22,6 +22,8 @@ from app.reports.topics import (
 from app.schemas.reports import TopicsResponse
 
 CACHE_VERSION = "v1"
+HOT_TOPICS_LIMIT = 5
+HOT_TOPICS_WINDOW_DAYS = 7
 
 router = APIRouter()
 
@@ -50,22 +52,14 @@ def _cached_response(cached: dict | None) -> TopicsResponse | None:
         return None
 
 
-@router.get(
-    "/topics",
-    response_model=TopicsResponse,
-    summary="Most important post terms ranked by TF-IDF",
-)
-def topics(
+def _cached_topics(
     response: Response,
-    start_time: datetime | None = Query(default=None),
-    end_time: datetime | None = Query(default=None),
-    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
-    db: Session = Depends(get_core_db),
-    cache: JsonCache = Depends(get_cache),
-    _current_user: DashboardUser = Depends(get_current_user),
+    db: Session,
+    cache: JsonCache,
+    start: datetime,
+    end: datetime,
+    limit: int,
 ) -> TopicsResponse:
-    start, end = resolve_bounds(start_time, end_time)
-    validate_limit(limit)
     key = _cache_key(start, end, limit)
 
     try:
@@ -102,3 +96,55 @@ def topics(
     response.headers["X-Cache"] = "MISS"
     metrics.record_cache("MISS")
     return result
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _hot_topic_bounds(now: datetime | None = None) -> tuple[datetime, datetime]:
+    current = (now or _utcnow()).astimezone(timezone.utc)
+    bucket_seconds = settings.analytics_topics_cache_ttl_seconds
+    bucket_start = current.timestamp() - current.timestamp() % bucket_seconds
+    end = datetime.fromtimestamp(bucket_start, timezone.utc)
+    return end - timedelta(days=HOT_TOPICS_WINDOW_DAYS), end
+
+
+@router.get(
+    "/topics",
+    response_model=TopicsResponse,
+    summary="Most important post terms ranked by TF-IDF",
+)
+def topics(
+    response: Response,
+    start_time: datetime | None = Query(default=None),
+    end_time: datetime | None = Query(default=None),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
+    db: Session = Depends(get_core_db),
+    cache: JsonCache = Depends(get_cache),
+    _current_user: DashboardUser = Depends(get_current_user),
+) -> TopicsResponse:
+    start, end = resolve_bounds(start_time, end_time)
+    validate_limit(limit)
+    return _cached_topics(response, db, cache, start, end, limit)
+
+
+@router.get(
+    "/public/topics",
+    response_model=TopicsResponse,
+    summary="Current hot topics for the main application",
+)
+def public_topics(
+    response: Response,
+    db: Session = Depends(get_core_db),
+    cache: JsonCache = Depends(get_cache),
+) -> TopicsResponse:
+    start, end = _hot_topic_bounds()
+    return _cached_topics(
+        response,
+        db,
+        cache,
+        start,
+        end,
+        HOT_TOPICS_LIMIT,
+    )

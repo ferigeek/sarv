@@ -2,6 +2,7 @@ import * as React from "react"
 import { Outlet } from "react-router"
 
 import { ComposeDialog } from "@/components/compose-dialog"
+import { HotTopicsWidget } from "@/components/hot-topics-widget"
 import {
   LeftNavigation,
   MobileBottomNavigation,
@@ -48,6 +49,7 @@ export function AppShell() {
         <aside className="hidden px-6 xl:block">
           <div className="sticky top-0 py-3">
             <SearchTrigger onSearch={() => setSearchOpen(true)} />
+            <HotTopicsWidget />
             {user && (
               <div className="mt-4 flex items-center gap-3 rounded-2xl border bg-muted/25 p-4">
                 <UserAvatar

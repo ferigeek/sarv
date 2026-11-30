@@ -16,6 +16,7 @@ It supports:
 - Current-user reaction history
 - Whole-card post navigation with independent interactive controls
 - People and post search
+- API-backed hot topics in the wide-screen right rail
 - System, light, and dark themes
 - Content-level right-to-left and mixed-direction text support
 - Best-effort post and feed-session dwell-time reporting for recommendations and analytics
@@ -81,7 +82,7 @@ Unauthenticated visitors to a protected route are sent to `/login`; the destinat
 
 The desktop layout has a navigation rail, a central 600 px timeline, and a functional search rail at wide widths. Tablet uses a compact icon rail and the central feed. Mobile has a compact top bar, a fixed bottom navigation bar, and full-width content. Safe-area inset padding protects the top bar, feed, and bottom navigation on notched phones. The composer, search, and profile editor use the full phone viewport while remaining centered dialogs on larger screens.
 
-The right rail no longer contains the previous static “Hot topics” and “Platform news” placeholders. Only working functionality is presented.
+The right rail contains search, the authenticated user summary, and an API-backed **Hot topics** widget. The widget shows the five most important post terms from the last seven days with their post counts. It renders only at the `xl` breakpoint and does not fetch while the rail is hidden. Loading, empty, retryable error, and RTL topic-text states are handled locally and cannot block the main feed. Static platform-news placeholders are not present.
 
 ## Theme and visual language
 
@@ -118,6 +119,7 @@ All requests are same-origin and receive `X-Session-Id`, a tab-scoped UUID store
 | `api/reactions.ts` | `GET/POST/DELETE /api/posts/{id}/reactions` |
 | `api/follows.ts` | Follower/following lists and follow/unfollow |
 | `api/media.ts` | Multipart upload, authenticated blob download, and metadata |
+| `api/topics.ts` | `GET /api/topics/hot` |
 
 The client normalizes RFC 9457 `ProblemDetail` payloads to `ApiError`. Network failures produce a stable user-facing error. `Page<T>` mirrors the Spring page shape with zero-based page numbers.
 
@@ -210,7 +212,7 @@ Authors and handles are isolated as bidirectional inline elements so mixed Persi
 
 | Suite | Scope | Command |
 |---|---|---|
-| Unit/component | API client, token/session persistence, auth provider, theme provider, login, feed tabs and fallback, whole-card navigation, composer, post reactions/reposts, search, RTL content isolation, dwell reporting | `npm test` |
+| Unit/component | API client, token/session persistence, auth provider, theme provider, login, feed tabs and fallback, hot-topics states and responsive gating, whole-card navigation, composer, post reactions/reposts, search, RTL content isolation, dwell reporting | `npm test` |
 | End-to-end (mocked) | Authentication redirect, login, feed tabs, whole-card conversation navigation, Persian/English direction, composer, dark theme, sticky feed tabs, 320–390 px layouts, touch targets, full-screen phone dialogs, long RTL content, and phone profile editing | `npm run test:e2e` |
 | Live API integration | Register two users, create a post, react, follow, verify the following feed, and record feed dwell against a running stack | `npx playwright test -c playwright.live.config.ts` (`SARV_LIVE_BASE_URL` defaults to `http://localhost:8080`) |
 | Type-check | Both workspaces | `npm run typecheck` |
@@ -246,6 +248,7 @@ CI runs lint, type-check, unit tests, production build, and Chromium end-to-end 
 - Profiles, profile editing, avatars, followers/following, and reaction history
 - People/post search
 - Responsive navigation and layouts with phone-safe dialogs and touch targets
+- API-backed, responsive hot topics in the desktop right rail
 - Content-level RTL and mixed-direction text
 - System/light/dark themes
 - Dwell reporting
@@ -255,6 +258,6 @@ CI runs lint, type-check, unit tests, production build, and Chromium end-to-end 
 **Deliberately not present**
 
 - Notifications and bookmarks
-- Static hot-topics and platform-news placeholders
+- Static platform-news placeholders
 
 See [5-Backend.md](./5-Backend.md) for API details and [3-Architecture.md](./3-Architecture.md) for how the client fits into the system.

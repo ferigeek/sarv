@@ -55,6 +55,16 @@ export async function mockApi(
       if (path === "/api/users/me/summary") {
         return route.fulfill({ json: user })
       }
+      if (path === "/api/topics/hot") {
+        return route.fulfill({
+          json: {
+            topics: [
+              { term: "redis", documentFrequency: 17 },
+              { term: "python", documentFrequency: 9 },
+            ],
+          },
+        })
+      }
       if (
         path === "/api/feed/recommended" ||
         path === "/api/feed/chronological"

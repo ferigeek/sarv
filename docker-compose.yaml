@@ -29,6 +29,8 @@ services:
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       STORAGE_DIR: /app/uploads
       RECOMMENDATION_URL: ${RECOMMENDATION_URL:-http://recommendation:8000}
+      ANALYTICS_URL: http://analytics_api:8001
+      ANALYTICS_TIMEOUT_MS: ${ANALYTICS_TIMEOUT_MS:-2000}
       SPRING_DATA_REDIS_URL: redis://redis:6379/0
     ports:
       - "8080:8080"

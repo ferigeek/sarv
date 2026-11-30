@@ -99,6 +99,15 @@ export interface Pageable {
   [key: string]: number | undefined
 }
 
+export interface HotTopic {
+  term: string
+  documentFrequency: number
+}
+
+export interface HotTopicsResponse {
+  topics: HotTopic[]
+}
+
 export interface ProblemDetail {
   type: string
   title: string

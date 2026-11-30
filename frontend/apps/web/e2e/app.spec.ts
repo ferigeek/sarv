@@ -24,6 +24,17 @@ test("a user can sign in and read the feed", async ({ page }) => {
   await expect(page).toHaveURL("/")
 })
 
+test("hot topics appear in the desktop right rail", async ({ page }) => {
+  await authenticate(page)
+  await mockApi(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/")
+
+  await expect(page.getByRole("heading", { name: "Hot topics" })).toBeVisible()
+  await expect(page.getByText("redis", { exact: true })).toBeVisible()
+  await expect(page.getByText("17 posts", { exact: true })).toBeVisible()
+})
+
 test("feed tabs switch to the latest timeline", async ({ page }) => {
   await authenticate(page)
   await mockApi(page, [post(2, "Newest timeline post")])

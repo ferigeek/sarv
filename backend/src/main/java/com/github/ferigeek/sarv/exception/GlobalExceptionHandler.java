@@ -1,5 +1,6 @@
 package com.github.ferigeek.sarv.exception;
 
+import com.github.ferigeek.sarv.client.AnalyticsException;
 import com.github.ferigeek.sarv.client.RecommendationException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -76,6 +77,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(RecommendationException.class)
     public ProblemDetail handleRecommendation(RecommendationException ex, HttpServletRequest request) {
         return build(HttpStatus.BAD_GATEWAY, "Recommendation service unavailable", request);
+    }
+
+    @ExceptionHandler(AnalyticsException.class)
+    public ProblemDetail handleAnalytics(AnalyticsException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_GATEWAY, "Analytics service unavailable", request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

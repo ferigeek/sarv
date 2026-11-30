@@ -43,6 +43,7 @@ Dashboard coverage:
 | Feed-session viewing time | `GET /api/analytics/feed-viewing-time` |
 | Trending/high-engagement posts | `GET /api/analytics/trending-posts` |
 | Most-active users | `GET /api/analytics/most-active-users` |
+| Main-app hot topics (public) | `GET /api/analytics/public/topics` |
 
 ---
 
@@ -248,6 +249,11 @@ Registration and login bodies:
 
 For deployments that need additional dashboard users, add an authenticated
 administrator-managed account flow rather than reopening public registration.
+
+All report endpoints require a dashboard token except
+`GET /api/analytics/public/topics`, which exposes only the fixed hot-topics
+response intended for the main application. The Core Backend protects its
+corresponding `/api/topics/hot` endpoint with the normal platform-user JWT.
 
 ---
 
@@ -477,6 +483,18 @@ Responses carry an `X-Cache` header:
 - `MISS`: calculated and stored in Redis.
 - `BYPASS`: Redis was unavailable; the response was calculated without caching.
 
+### `GET /api/analytics/public/topics`
+
+The fixed report used by the main application's hot-topics rail. It requires no
+dashboard token and returns the same `TopicsResponse` shape as `/topics`.
+
+- The limit is always `5`.
+- The range is always the seven days ending at the current five-minute cache
+  bucket, so all callers share one Redis key during a TTL period.
+- Query parameters are ignored; this route cannot request arbitrary ranges or
+  larger reports.
+- The same Redis cache, `X-Cache` header, metrics, and fail-open behavior apply.
+
 ### `GET /health`
 
 Open endpoint that probes both databases. Returns `503` if either is
@@ -528,6 +546,8 @@ Coverage includes:
 - Single-administrator registration bootstrap
 - Prometheus metric exposition and request/cache counters
 - Redis hits, misses, bypass behavior, TTLs, and malformed cached responses
+- the public hot-topics route's fixed range and limit, shared cache bucket, and
+  access without a dashboard token
 
 `.github/workflows/analytics.yml` runs the suite on changes under
 `intelligence/analytics/**`.
@@ -554,7 +574,11 @@ Coverage includes:
   engagement, peak hours, post viewing time, feed-session viewing time, and
   most-active users.
 - Caching: Redis-backed topic reports with TTL and fail-open behavior.
-- Authentication: implemented (single-administrator bootstrap, JWT bearer tokens).
+- Authentication: implemented (single-administrator bootstrap, JWT bearer tokens);
+  only the fixed public hot-topics report is anonymous, and the main application
+  reaches it through an authenticated Core Backend endpoint.
+- Main frontend: the hot-topics right rail uses the fixed public report through
+  the Core Backend.
 - Observability: `/metrics` plus a Prometheus scrape target.
 - Migrations: implemented for dashboard accounts.
 - Deployment: Dockerfile and Compose services implemented for both the API

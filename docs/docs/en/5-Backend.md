@@ -41,7 +41,7 @@ All requests are served through a REST API and secured with JWT-based authentica
 The backend follows a layered architecture. The source root is `backend/src/main/java/com/github/ferigeek/sarv/`:
 
 ```
-controller/   REST endpoints (Auth, User, Follow, Post, Reaction, Media, Feed)
+controller/   REST endpoints (Auth, User, Follow, Post, Reaction, Media, Feed, Topic)
 service/      Business logic (Auth, User, Follow, Post, Reaction, Media, Feed,
               CustomUserDetails, LocalStorage, ObjectStorage interface)
 repository/   Spring Data JPA repositories
@@ -50,8 +50,8 @@ entity/type/  Enums (PostCategory, EventType, Gender, UserStatus)
 dto/          request/ and response/ data transfer objects
 security/     SecurityConfig, JwtUtil, JwtAuthFilter, OpenApiConfig
 exception/    Custom exceptions + GlobalExceptionHandler
-client/       RecommendationClient + RecommendationResponse (feed ranking)
-config/       RestClientConfig (recommendation HTTP client)
+client/       RecommendationClient + AnalyticsClient (feed ranking and hot topics)
+config/       RestClientConfig (recommendation and analytics HTTP clients)
 ```
 
 Incoming HTTP requests are handled in the controller layer, where authentication, validation, and access control happen. Business logic lives in the service layer, and persistence is handled through the repository layer.
@@ -185,6 +185,27 @@ All feed endpoints require `Authorization: Bearer <token>` and the two GET endpo
 
 Both endpoints log `REQUEST_FEED` with `metadata {feed_type: chronological|recommended}` for analytics; see [Event Logging](#event-logging).
 
+### Topics (`/api/topics`)
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/topics/hot` | bearer | Returns the five most important post terms from Analytics with their post counts |
+
+```json
+{
+  "topics": [
+    { "term": "python", "documentFrequency": 17 }
+  ]
+}
+```
+
+The endpoint is available to every authenticated platform user. It requests
+`GET /api/analytics/public/topics` through `AnalyticsClient`; Analytics owns the
+five-topic limit, seven-day window, TF-IDF calculation, and Redis cache. The
+backend does not read or duplicate Analytics cache internals. A timeout or
+upstream error returns `502 Bad Gateway`, while the rest of the application
+remains available.
+
 ### Media (`/api/media`)
 
 | Method | Path | Auth | Description |
@@ -259,6 +280,7 @@ All errors are converted to RFC 9457 `ProblemDetail` responses by `GlobalExcepti
 | Redis-backed auth/upload rate limit exceeded | `429 Too Many Requests` |
 | Wrong HTTP method on an existing path | `405 Method Not Allowed` |
 | Escaped downstream recommendation failure | `502 Bad Gateway` |
+| Analytics unavailable while loading hot topics | `502 Bad Gateway` |
 | Storage failures and unexpected exceptions | `500 Internal Server Error` |
 
 Each `ProblemDetail` includes `status`, `title`, `detail`, and `instance` (the request URI). Notes: unsupported media types map to `400` (not the usual `415`); the `502` path is currently unreachable from the feed endpoints because `FeedService` catches downstream failures and falls back to the chronological feed.
@@ -293,6 +315,8 @@ Required environment variables (see `.env.example` at the repository root):
 | `STORAGE_DIR` | Media storage directory (default `uploads`) |
 | `RECOMMENDATION_URL` | Base URL of recommendation service (default `http://recommendation:8000`; `http://localhost:8000` locally) |
 | `RECOMMENDATION_TIMEOUT_MS` | HTTP timeout for recommendation calls in ms (default `1500`; `500` in tests) |
+| `ANALYTICS_URL` | Base URL of the Analytics API (default `http://analytics_api:8001`; Compose uses the same host) |
+| `ANALYTICS_TIMEOUT_MS` | HTTP timeout for Analytics calls in ms (default `2000`; `500` in tests) |
 | `FEED_CACHE_TTL_SECONDS` | TTL for cached chronological/following page IDs (default `15`) |
 | `SPRING_DATA_REDIS_URL` | Redis connection URL (Compose uses `redis://redis:6379/0`) |
 | `RATE_LIMIT_ENABLED` | Enable Redis-backed auth/upload rate limits (default `true`; disabled in tests) |
@@ -314,8 +338,8 @@ limits as documented in `load_tests/README.md`.
 
 The test suite covers:
 
-- **Controller tests** with MockMvc for all controllers including `FeedController` (chronological and recommended: pagination, auth, 404, 405, identical `Page<PostResponse>` shape, sort-ignored) and `PostController` (user posts, post comments with `sortBy`, reacted posts with `filter`, post search, validation, auth, pagination metadata).
-- **Service unit tests** for Auth, User, Follow, Post, Reaction, Media, and `Feed` (global, following, recommended, and feed dwell), plus `CustomUserDetailsService`.
+- **Controller tests** with MockMvc for all controllers including `FeedController` (chronological and recommended: pagination, auth, 404, 405, identical `Page<PostResponse>` shape, sort-ignored), `TopicController` (auth, response shape, empty data, Analytics failure), and `PostController` (user posts, post comments with `sortBy`, reacted posts with `filter`, post search, validation, auth, pagination metadata).
+- **Service unit tests** for Auth, User, Follow, Post, Reaction, Media, and `Feed` (global, following, recommended, and feed dwell), plus `CustomUserDetailsService`. `AnalyticsClientTest` verifies upstream field mapping, empty lists, and error translation.
 - **Repository tests** for followed-user feeds, visible/deleted posts, post listings, comments, reactions, search, counters, and pagination.
 - **Event persistence tests** use real PostgreSQL and assert login, post-dwell, and feed-dwell rows and metadata.
 - H2 is gone from the test classpath. JPA tests run against real PostgreSQL via Testcontainers: the shared `PostgresContainerBase` (`support/`, `postgres:18-alpine`, `@ServiceConnection`) spins up a container per test class, Flyway runs the real migrations, and Hibernate uses `ddl-auto=validate`. Docker is required to run the backend tests. `recommendation.base-url=http://localhost:8000` is stubbed in `src/test/resources/application.properties`.
@@ -346,6 +370,7 @@ Current status:
 
 - **Feed generation:** ✅ Implemented — global chronology, authenticated followed-user feed, and recommended feed, all with deterministic pagination; chronological and following also record feed-session dwell.
 - **Recommendation integration:** ✅ Implemented — see [Recommendation Service](./6-Recommendation.md).
+- **Analytics integration:** ✅ Implemented — authenticated `GET /api/topics/hot` proxies the fixed public hot-topics report with a bounded timeout and isolated failure behavior.
 - **Monitoring:** ✅ Implemented — Actuator exposes `health,metrics,prometheus`; Prometheus scrapes backend, exporters, recommendation, and analytics; Grafana provisions dashboards and Prometheus evaluates availability/error/latency alerts.
 - **Write integrity:** ✅ Implemented — soft deletion preserves the required author reference, hidden posts cannot be mutated, reaction values/counters are constrained, registration is transactional, and existing tokens are rejected for inactive accounts.
 - **Redis:** the analytics API caches topic reports, the core backend caches chronological/following feed page IDs for 15 seconds, and Redis backs login/registration/upload rate limits. Cache hits still perform hydration and view recording; Redis failures fail open. Post create/update/delete and follow/unfollow bump a cache version to invalidate old pages.
