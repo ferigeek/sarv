@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-11-30T12:39:14Z",
+  "base_url": "http://localhost:8080",
+  "users": 20,
+  "rounds": 10,
+  "page_size": 20,
+  "summary": {
+    "chronological": {
+      "requests": 200,
+      "successes": 200,
+      "errors": 0,
+      "error_rate": 0.0,
+      "mean_ms": 16.617,
+      "p50_ms": 14.465,
+      "p95_ms": 29.254,
+      "p99_ms": 46.904,
+      "max_ms": 76.845,
+      "requests_per_second": 60.178,
+      "mean_displayed_likes": 0.0,
+      "mean_displayed_comments": 0.05,
+      "mean_displayed_views": 113.077,
+      "mean_displayed_engagement": 113.127
+    },
+    "recommended": {
+      "requests": 200,
+      "successes": 200,
+      "errors": 0,
+      "error_rate": 0.0,
+      "mean_ms": 68.578,
+      "p50_ms": 65.571,
+      "p95_ms": 114.693,
+      "p99_ms": 144.907,
+      "max_ms": 196.609,
+      "requests_per_second": 14.582,
+      "mean_displayed_likes": 0.064,
+      "mean_displayed_comments": 0.091,
+      "mean_displayed_views": 99.115,
+      "mean_displayed_engagement": 99.27
+    }
+  },
+  "recommended_pages_identical_to_chronological": 0
+}
