@@ -113,16 +113,27 @@ class CandidateGenerator:
     def _get_author_affinity(self, conn) -> dict[str, float]:
         cutoff = datetime.now(timezone.utc) - timedelta(days=self.affinity_window_days)
         query = """
-            SELECT p.user_id,
+            SELECT COALESCE(
+                       CASE WHEN e.type = 'CREATE_COMMENT'
+                            THEN parent.user_id END,
+                       CASE WHEN e.type IN ('REPOST_POST', 'QUOTE_POST')
+                            THEN target.user_id END,
+                       p.user_id
+                   ) AS author_id,
                    SUM(
                        CASE WHEN e.type = 'VIEW_POST' THEN %s ELSE 1.0 END
                    )::double precision AS interaction_weight
             FROM event_logs e
             JOIN posts p ON p.id = e.post_id
+            LEFT JOIN posts parent ON parent.id = p.parent_id
+            LEFT JOIN posts target ON target.id = p.repost_of_id
             WHERE e.user_id = %s
               AND e.created_at >= %s
-              AND e.type IN ('VIEW_POST', 'LIKE_POST', 'CREATE_COMMENT', 'REPOST_POST')
-            GROUP BY p.user_id
+              AND e.type IN (
+                  'VIEW_POST', 'LIKE_POST', 'CREATE_COMMENT',
+                  'REPOST_POST', 'QUOTE_POST'
+              )
+            GROUP BY author_id
         """
         with conn.cursor() as cur:
             cur.execute(query, (VIEW_INTERACTION_WEIGHT, self.user_id, cutoff))
