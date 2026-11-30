@@ -71,8 +71,6 @@ plugins:
           name: فارسی
           build: true
           default: false
-          theme:
-            direction: rtl
           nav:
             - خانه: index.md
             - پیشنهاده: 1-Proposal.md

@@ -47,9 +47,18 @@ Analytics --> DB
 
 ---
 
-مستندات کامل پروژه، شامل جزئیات معماری، طراحی پایگاه داده و جریان‌های سیستم، در GitHub Pages در دسترس است:
+مستندات کامل پروژه، شامل جزئیات معماری، طراحی پایگاه داده، جریان‌های سیستم و نتایج ارزیابی، در GitHub Pages در دسترس است:
 
 https://ferigeek.github.io/sarv/
+
+### ارزیابی و تحویل پروژه
+
+- [مقایسه فیدها](https://ferigeek.github.io/sarv/fa/9-Feed-Evaluation/)
+- [گزارش تحلیل رفتار](https://ferigeek.github.io/sarv/fa/10-Behavior-Analytics/)
+- [تحلیل موضوع](https://ferigeek.github.io/sarv/fa/11-Topic-Analysis/)
+- [نتایج آزمون بار](https://ferigeek.github.io/sarv/fa/12-Load-Test-Results/)
+- [گزارش نهایی](https://ferigeek.github.io/sarv/fa/13-Final-Report/)
+- [مجموعه Postman](docs/docs/assets/postman/Sarv.postman_collection.json)
 
 ---
 
@@ -97,7 +106,7 @@ cd intelligence/analytics/analytics-ui && npm ci
 npm run lint && node --test && npm run build
 ```
 
-آزمون بار در [`load_tests/README.md`](load_tests/README.md) و راهنمای پایش در [`monitoring/README.md`](monitoring/README.md) توضیح داده شده است.
+آزمون بار در [`load_tests/README.md`](load_tests/README.md) و راهنمای پایش در [`monitoring/README.md`](monitoring/README.md) توضیح داده شده است. workflow CI پشته کامل نیز Compose را اجرا می‌کند و جریان‌های زنده API و مرورگر را می‌آزماید.
 
 ## ساختار پروژه
 
@@ -106,5 +115,5 @@ npm run lint && node --test && npm run build
 - `intelligence/recommendation/` — سرویس رتبه‌بندی فید با Python
 - `intelligence/analytics/` — API گزارش‌ها با FastAPI و داشبورد React
 - `monitoring/` — Prometheus، Grafana، اکسپورترها و قواعد هشدار
-- `load_tests/` — سناریوهای بار Locust و داده‌سازی
+- `load_tests/` — سناریوهای بار Locust، داده‌سازی و ارزیابی فید/تحلیل
 - `docs/` — مستندات دوزبانه MkDocs
