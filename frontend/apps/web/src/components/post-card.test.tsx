@@ -16,6 +16,8 @@ const apiMocks = vi.hoisted(() => ({
   repost: vi.fn(),
   createPost: vi.fn(),
   quotePost: vi.fn(),
+  updatePost: vi.fn(),
+  deletePost: vi.fn(),
 }))
 
 vi.mock("@/api/posts", () => ({
@@ -24,6 +26,8 @@ vi.mock("@/api/posts", () => ({
   repostPost: apiMocks.repost,
   createPost: apiMocks.createPost,
   quotePost: apiMocks.quotePost,
+  updatePost: apiMocks.updatePost,
+  deletePost: apiMocks.deletePost,
 }))
 
 vi.mock("@/api/reactions", () => ({
@@ -99,6 +103,26 @@ describe("post card", () => {
     expect(screen.getByText("@writer")).toBeInTheDocument()
     expect(screen.getByText("12")).toBeInTheDocument()
     expect(screen.getByText("3")).toBeInTheDocument()
+  })
+
+  it("shows post management only to the post owner", async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderCard()
+    expect(
+      screen.queryByRole("button", { name: "Post actions" })
+    ).not.toBeInTheDocument()
+    unmount()
+
+    renderCard({ card: { ...post, userId: 1 } })
+    await user.click(
+      await screen.findByRole("button", { name: "Post actions" })
+    )
+    expect(
+      screen.getByRole("menuitem", { name: "Edit post" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("menuitem", { name: "Delete post" })
+    ).toBeInTheDocument()
   })
 
   it("opens the post from its full-card link without hijacking reactions", async () => {

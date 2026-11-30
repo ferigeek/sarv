@@ -3,7 +3,10 @@ import { Link, useNavigate } from "react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   Comment01Icon,
+  Delete02Icon,
   Loading03Icon,
+  MoreVerticalIcon,
+  PencilEdit02Icon,
   RepeatIcon,
   Share01Icon,
   ThumbsDownIcon,
@@ -11,8 +14,13 @@ import {
   ViewIcon,
 } from "@hugeicons/core-free-icons"
 
-import { getPost, getPostAuthor } from "@/api/posts"
-import { repostPost } from "@/api/posts"
+import {
+  deletePost,
+  getPost,
+  getPostAuthor,
+  repostPost,
+  updatePost,
+} from "@/api/posts"
 import { addReaction, getReaction, removeReaction } from "@/api/reactions"
 import { useAuth } from "@/auth/auth-context"
 import { ComposeDialog } from "@/components/compose-dialog"
@@ -35,6 +43,13 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu"
+import { Textarea } from "@workspace/ui/components/textarea"
 import { cn } from "@workspace/ui/lib/utils"
 
 type PostCardProps = {
@@ -223,6 +238,13 @@ export function PostCard({
   const [reposting, setReposting] = React.useState(false)
   const [repostError, setRepostError] = React.useState("")
   const [showQuote, setShowQuote] = React.useState(false)
+  const [editOpen, setEditOpen] = React.useState(false)
+  const [editContent, setEditContent] = React.useState(post.content ?? "")
+  const [savingEdit, setSavingEdit] = React.useState(false)
+  const [editError, setEditError] = React.useState("")
+  const [deleteOpen, setDeleteOpen] = React.useState(false)
+  const [deleting, setDeleting] = React.useState(false)
+  const [deleteError, setDeleteError] = React.useState("")
   const { ref: dwellRef } = usePostDwell(post.id, {
     source: dwellSource,
     enabled: Boolean(dwellSource),
@@ -318,11 +340,57 @@ export function PostCard({
     }
   }
 
+  async function saveEdit(event: React.FormEvent) {
+    event.preventDefault()
+    if (savingEdit) return
+    const trimmed = editContent.trim()
+    if (!trimmed && !post.mediaId) {
+      setEditError("Add some text before saving.")
+      return
+    }
+
+    setSavingEdit(true)
+    setEditError("")
+    try {
+      await updatePost(post.id, {
+        content: trimmed || null,
+        mediaId: post.mediaId,
+      })
+      setEditOpen(false)
+      onFeedChanged?.()
+    } catch (caught) {
+      setEditError(
+        caught instanceof Error ? caught.message : "Could not update this post."
+      )
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  async function confirmDelete() {
+    if (deleting) return
+    setDeleting(true)
+    setDeleteError("")
+    try {
+      await deletePost(post.id)
+      setDeleteOpen(false)
+      if (detailed) navigate("/")
+      else onFeedChanged?.()
+    } catch (caught) {
+      setDeleteError(
+        caught instanceof Error ? caught.message : "Could not delete this post."
+      )
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const authorName = author?.displayName ?? `User ${post.userId}`
   const username = author?.username ?? `user${post.userId}`
   const isRepost = post.postCategory === "REPOST"
   const showContent = Boolean(post.content) && !isRepost
   const canInteract = Boolean(currentUser)
+  const isOwner = Boolean(currentUser && currentUser.id === post.userId)
 
   return (
     <article
@@ -390,6 +458,47 @@ export function PostCard({
               {formatCount(post.viewCount)}
               <span className="sr-only">views</span>
             </span>
+            {isOwner && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="relative z-10 size-11 shrink-0 rounded-full sm:size-8"
+                      aria-label="Post actions"
+                    />
+                  }
+                >
+                  <HugeiconsIcon icon={MoreVerticalIcon} size={17} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {!isRepost && (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setEditContent(post.content ?? "")
+                        setEditError("")
+                        setEditOpen(true)
+                      }}
+                    >
+                      <HugeiconsIcon icon={PencilEdit02Icon} size={16} />
+                      Edit post
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => {
+                      setDeleteError("")
+                      setDeleteOpen(true)
+                    }}
+                  >
+                    <HugeiconsIcon icon={Delete02Icon} size={16} />
+                    Delete post
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
 
           {post.postCategory === "COMMENT" && post.parentId && (
@@ -511,6 +620,85 @@ export function PostCard({
               onClick={() => void confirmRepost()}
             >
               {reposting ? "Reposting…" : "Repost"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={editOpen}
+        onOpenChange={(open) => !savingEdit && setEditOpen(open)}
+      >
+        <DialogContent className="rounded-2xl sm:max-w-lg">
+          <DialogTitle>Edit post</DialogTitle>
+          <DialogDescription>
+            Update your post text. The existing media remains attached.
+          </DialogDescription>
+          <form onSubmit={saveEdit} className="space-y-3" noValidate>
+            <Textarea
+              autoFocus
+              dir="auto"
+              maxLength={280}
+              value={editContent}
+              onChange={(event) => {
+                setEditContent(event.target.value)
+                setEditError("")
+              }}
+              className="min-h-32 rounded-xl text-start"
+            />
+            <div className="text-end text-xs text-muted-foreground">
+              {280 - editContent.length}
+            </div>
+            {editError && <InlineError message={editError} />}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 rounded-full sm:h-9"
+                disabled={savingEdit}
+                onClick={() => setEditOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="h-11 rounded-full font-bold sm:h-9"
+                disabled={savingEdit}
+              >
+                {savingEdit ? "Saving…" : "Save changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deleteOpen}
+        onOpenChange={(open) => !deleting && setDeleteOpen(open)}
+      >
+        <DialogContent showCloseButton={false} className="rounded-2xl sm:max-w-md">
+          <DialogTitle>Delete this post?</DialogTitle>
+          <DialogDescription>
+            This removes the post from feeds and conversations. This action
+            cannot be undone from the app.
+          </DialogDescription>
+          {deleteError && <InlineError message={deleteError} />}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              className="h-11 rounded-full sm:h-9"
+              disabled={deleting}
+              onClick={() => setDeleteOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              className="h-11 rounded-full font-bold sm:h-9"
+              disabled={deleting}
+              onClick={() => void confirmDelete()}
+            >
+              {deleting ? "Deleting…" : "Delete post"}
             </Button>
           </DialogFooter>
         </DialogContent>
