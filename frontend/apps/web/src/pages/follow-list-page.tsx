@@ -55,16 +55,16 @@ export function FollowListPage({ kind }: FollowListPageProps) {
       const statuses = await Promise.allSettled(
         candidates.map((person) => getFollowStatus(person.id))
       )
-      setFollowingIds(
-        new Set(
-          candidates.flatMap((person, index) => {
-            const status = statuses[index]
-            return status?.status === "fulfilled" && status.value.following
-              ? [person.id]
-              : []
-          })
-        )
-      )
+      setFollowingIds((current) => {
+        const next = new Set(current)
+        candidates.forEach((person, index) => {
+          const status = statuses[index]
+          if (status?.status !== "fulfilled") return
+          if (status.value.following) next.add(person.id)
+          else next.delete(person.id)
+        })
+        return next
+      })
     },
     [currentUser]
   )
@@ -79,6 +79,7 @@ export function FollowListPage({ kind }: FollowListPageProps) {
     const requestId = ++sequence.current
     setLoading(true)
     setError("")
+    setFollowingIds(new Set())
     const request =
       kind === "followers"
         ? getFollowers(targetId, { page: 0, size: 20 })

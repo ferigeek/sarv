@@ -22,6 +22,10 @@ export function getPost(postId: number): Promise<PostResponse> {
   return apiRequest(`/posts/${postId}`)
 }
 
+export function getPostPreview(postId: number): Promise<PostResponse> {
+  return apiRequest(`/posts/${postId}/preview`)
+}
+
 export function createPost(payload: PostCreatePayload): Promise<PostResponse> {
   return apiRequest("/posts", { method: "POST", body: jsonBody(payload) })
 }

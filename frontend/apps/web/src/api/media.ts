@@ -1,4 +1,4 @@
-import { apiRequest } from "./client"
+import { apiRequest, expireSession } from "./client"
 import type { MediaMetadataResponse, MediaResponse } from "@/types/api"
 import { getSessionId } from "@/lib/session"
 import { getToken } from "@/lib/token"
@@ -42,6 +42,12 @@ export function uploadMedia(
         return
       }
 
+      if (
+        request.status === 401 ||
+        (request.status === 403 && !request.responseText.trim())
+      ) {
+        expireSession()
+      }
       try {
         const problem = JSON.parse(request.responseText) as { detail?: string }
         reject(new Error(problem.detail || "Media upload failed."))

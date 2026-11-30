@@ -1,9 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { AuthProvider, useAuth } from "@/auth/auth-context"
-import { setToken } from "@/lib/token"
+import { clearToken, setToken } from "@/lib/token"
 
 function AuthHarness() {
   const { user, ready, login, logout } = useAuth()
@@ -25,6 +25,11 @@ function response(body: unknown, status = 200) {
 }
 
 describe("auth provider", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    clearToken()
+  })
+
   it("restores a saved session before reporting ready", async () => {
     setToken("saved-token")
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -44,6 +49,29 @@ describe("auth provider", () => {
 
     await waitFor(() => screen.getByText("ready:true"))
     expect(screen.getByText("user:Feri")).toBeInTheDocument()
+  })
+
+  it("retries a transient session-summary failure", async () => {
+    setToken("saved-token")
+    vi.spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new TypeError("network unavailable"))
+      .mockResolvedValue(
+        response({
+          id: 2,
+          username: "feri",
+          displayName: "Feri",
+          profilePictureId: null,
+        })
+      )
+
+    render(
+      <AuthProvider>
+        <AuthHarness />
+      </AuthProvider>
+    )
+
+    await waitFor(() => screen.getByText("ready:true"))
+    await waitFor(() => screen.getByText("user:Feri"), { timeout: 2_500 })
   })
 
   it("establishes and clears a session on login and logout", async () => {

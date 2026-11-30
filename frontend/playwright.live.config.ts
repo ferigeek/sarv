@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test"
 
 export default defineConfig({
   testDir: "./apps/web/e2e",
-  testMatch: "live-api.spec.ts",
+  testMatch: "live-*.spec.ts",
   fullyParallel: false,
   workers: 1,
   retries: 0,

@@ -21,7 +21,7 @@ const apiMocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@/api/posts", () => ({
-  getPost: apiMocks.getPost,
+  getPostPreview: apiMocks.getPost,
   getPostAuthor: apiMocks.getAuthor,
   repostPost: apiMocks.repost,
   createPost: apiMocks.createPost,
@@ -207,6 +207,25 @@ describe("post card", () => {
     expect(apiMocks.removeReaction).toHaveBeenCalledWith(7)
     await waitFor(() =>
       expect(within(likeButton).getByText("4")).toBeInTheDocument()
+    )
+  })
+
+  it("shows an error when a reaction cannot be saved", async () => {
+    const user = userEvent.setup()
+    apiMocks.addReaction.mockRejectedValue(
+      new Error("Could not update your reaction.")
+    )
+    renderCard()
+    await waitFor(() => expect(apiMocks.getReaction).toHaveBeenCalled())
+
+    await user.click(screen.getByRole("button", { name: "Like" }))
+
+    expect(
+      await screen.findByText("Could not update your reaction.")
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Like" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
     )
   })
 

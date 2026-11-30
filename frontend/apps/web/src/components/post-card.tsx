@@ -16,8 +16,8 @@ import {
 
 import {
   deletePost,
-  getPost,
   getPostAuthor,
+  getPostPreview,
   repostPost,
   updatePost,
 } from "@/api/posts"
@@ -69,7 +69,7 @@ function QuotePreview({ postId }: { postId: number }) {
     setPost(null)
     setMissing(false)
 
-    getPost(postId).then(
+    getPostPreview(postId).then(
       (result) => {
         if (active) setPost(result)
       },
@@ -234,6 +234,7 @@ export function PostCard({
   const [dislikeCount, setDislikeCount] = React.useState(post.dislikeCount)
   const [reaction, setReaction] = React.useState<UserReaction>(0)
   const [reacting, setReacting] = React.useState(false)
+  const [reactionError, setReactionError] = React.useState("")
   const [showRepost, setShowRepost] = React.useState(false)
   const [reposting, setReposting] = React.useState(false)
   const [repostError, setRepostError] = React.useState("")
@@ -298,6 +299,7 @@ export function PostCard({
     const previousLikes = likeCount
     const previousDislikes = dislikeCount
     setReacting(true)
+    setReactionError("")
 
     try {
       if (reaction === next) {
@@ -314,10 +316,15 @@ export function PostCard({
         setDislikeCount(result.dislikeCount)
         setReaction(result.userReaction)
       }
-    } catch {
+    } catch (caught) {
       setReaction(previousReaction)
       setLikeCount(previousLikes)
       setDislikeCount(previousDislikes)
+      setReactionError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not update your reaction."
+      )
     } finally {
       setReacting(false)
     }
@@ -583,6 +590,7 @@ export function PostCard({
               onClick={() => setShowQuote(true)}
             />
           </div>
+          {reactionError && <InlineError message={reactionError} />}
         </div>
       </div>
 

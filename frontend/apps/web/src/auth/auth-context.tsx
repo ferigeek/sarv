@@ -52,6 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     let active = true
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
     const storedToken = getToken()
 
     if (!storedToken) {
@@ -59,20 +60,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return
     }
 
-    getMeSummary()
-      .then((summary) => {
-        if (active) setUser(summary)
-      })
-      .catch(() => {
-        // Keep a valid-looking session on transient network failures. The API
-        // interceptor clears it when the server actually rejects the token.
-      })
-      .finally(() => {
-        if (active) setReady(true)
-      })
+    const restoreUser = (attempt: number) => {
+      getMeSummary()
+        .then((summary) => {
+          if (active) setUser(summary)
+        })
+        .catch(() => {
+          // Keep a valid-looking session on transient network failures. The API
+          // interceptor clears it when the server actually rejects the token.
+          if (!active || !getToken() || attempt >= 2) return
+          retryTimer = setTimeout(
+            () => restoreUser(attempt + 1),
+            1_000 * (attempt + 1)
+          )
+        })
+        .finally(() => {
+          if (active && attempt === 0) setReady(true)
+        })
+    }
+
+    restoreUser(0)
 
     return () => {
       active = false
+      if (retryTimer) clearTimeout(retryTimer)
     }
   }, [])
 

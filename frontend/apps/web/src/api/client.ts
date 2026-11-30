@@ -45,7 +45,7 @@ function buildQuery(params?: Record<string, unknown>): string {
   return result ? `?${result}` : ""
 }
 
-function expireSession(): void {
+export function expireSession(): void {
   clearToken()
   onSessionExpired?.()
 }

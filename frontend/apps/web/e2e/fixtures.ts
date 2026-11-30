@@ -71,8 +71,8 @@ export async function mockApi(
       ) {
         return route.fulfill({ json: pageOf(posts) })
       }
-      if (/^\/api\/posts\/\d+$/.test(path) && method === "GET") {
-        const postId = Number(path.split("/").at(-1))
+      if (/^\/api\/posts\/\d+(?:\/preview)?$/.test(path) && method === "GET") {
+        const postId = Number(path.match(/\/posts\/(\d+)/)?.[1])
         return route.fulfill({
           json:
             posts.find((entry) => entry.id === postId) ??
@@ -98,7 +98,12 @@ export async function mockApi(
             json: { likeCount: 4, dislikeCount: 1, userReaction: 0 },
           })
         }
-        return route.fulfill({ status: 204 })
+        if (method === "DELETE") {
+          return route.fulfill({ status: 204 })
+        }
+        return route.fulfill({
+          json: { likeCount: 5, dislikeCount: 1, userReaction: 1 },
+        })
       }
       if (/^\/api\/posts\/\d+\/dwell$/.test(path)) {
         return route.fulfill({ status: 204 })
