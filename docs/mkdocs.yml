@@ -62,6 +62,11 @@ plugins:
             - Recommendation: 6-Recommendation.md
             - Frontend: 7-Frontend.md
             - Analytics: 8-Analytics.md
+            - Feed Evaluation: 9-Feed-Evaluation.md
+            - Behavior Analytics: 10-Behavior-Analytics.md
+            - Topic Analysis: 11-Topic-Analysis.md
+            - Load Test Results: 12-Load-Test-Results.md
+            - Final Report: 13-Final-Report.md
         - locale: fa
           name: فارسی
           build: true
@@ -78,6 +83,11 @@ plugins:
             - توصیه‌گر: 6-Recommendation.md
             - فرانت‌اند: 7-Frontend.md
             - تحلیل‌ها: 8-Analytics.md
+            - مقایسه فیدها: 9-Feed-Evaluation.md
+            - تحلیل رفتار: 10-Behavior-Analytics.md
+            - تحلیل موضوع: 11-Topic-Analysis.md
+            - نتایج آزمون بار: 12-Load-Test-Results.md
+            - گزارش نهایی: 13-Final-Report.md
 
 
 extra:

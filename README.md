@@ -47,9 +47,18 @@ Analytics --> DB
 
 ---
 
-The full documentation, including architecture details, database design, and system workflows, is available on GitHub Pages:
+The full documentation, including architecture details, database design, system workflows, and evaluation results, is available on GitHub Pages:
 
 https://ferigeek.github.io/sarv/
+
+### Evaluation and submission material
+
+- [Feed comparison](https://ferigeek.github.io/sarv/en/9-Feed-Evaluation/)
+- [Behavior analytics report](https://ferigeek.github.io/sarv/en/10-Behavior-Analytics/)
+- [Topic analysis](https://ferigeek.github.io/sarv/en/11-Topic-Analysis/)
+- [Load test results](https://ferigeek.github.io/sarv/en/12-Load-Test-Results/)
+- [Final report](https://ferigeek.github.io/sarv/en/13-Final-Report/)
+- [Postman collection](docs/docs/assets/postman/Sarv.postman_collection.json)
 
 ---
 
@@ -114,6 +123,8 @@ uv run python -m unittest discover -s tests -v
 
 Load tests are documented in [`load_tests/README.md`](load_tests/README.md), and
 monitoring operation is documented in [`monitoring/README.md`](monitoring/README.md).
+The full-stack CI workflow also boots Compose and runs the live API and browser
+workflows against the real services.
 
 ## Project layout
 
