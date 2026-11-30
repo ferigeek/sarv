@@ -26,8 +26,7 @@ test("register, publish a post, and react through the real web client", async ({
 
   await expect(page.getByText(content)).toBeVisible()
   const card = page.locator("article").filter({ hasText: content })
-  await card.getByRole("button", { name: "Like" }).click()
-  await expect(card.getByRole("button", { name: "Like" })).toHaveClass(
-    /text-primary/
-  )
+  const likeButton = card.getByRole("button", { name: "Like", exact: true })
+  await likeButton.click()
+  await expect(likeButton).toHaveClass(/text-primary/)
 })
