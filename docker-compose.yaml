@@ -29,12 +29,15 @@ services:
       JWT_EXPIRATION: ${JWT_EXPIRATION}
       STORAGE_DIR: /app/uploads
       RECOMMENDATION_URL: ${RECOMMENDATION_URL:-http://recommendation:8000}
+      SPRING_DATA_REDIS_URL: redis://redis:6379/0
     ports:
       - "8080:8080"
     volumes:
       - uploads:/app/uploads
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'cat < /dev/null > /dev/tcp/127.0.0.1/8080'"]
@@ -149,6 +152,11 @@ services:
       - redis_data:/data
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
 

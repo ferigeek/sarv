@@ -1,5 +1,6 @@
 package com.github.ferigeek.sarv.service;
 
+import com.github.ferigeek.sarv.dto.response.FollowStatusResponse;
 import com.github.ferigeek.sarv.dto.response.UserSummaryResponse;
 import com.github.ferigeek.sarv.entity.Follow;
 import com.github.ferigeek.sarv.entity.User;
@@ -22,12 +23,18 @@ public class FollowService {
     private final UserRepository userRepository;
     private final FollowRepository followRepository;
     private final EventLogService eventLogService;
+    private final FeedCacheService feedCacheService;
 
     @Autowired
-    public FollowService(UserRepository userRepository, FollowRepository followRepository, EventLogService eventLogService) {
+    public FollowService(
+            UserRepository userRepository,
+            FollowRepository followRepository,
+            EventLogService eventLogService,
+            FeedCacheService feedCacheService) {
         this.userRepository = userRepository;
         this.followRepository = followRepository;
         this.eventLogService = eventLogService;
+        this.feedCacheService = feedCacheService;
     }
 
     public Page<UserSummaryResponse> getFollowers(Long userId, Pageable pageable) {
@@ -44,6 +51,19 @@ public class FollowService {
         return followRepository.findByFollower(user, pageable)
                 .map(Follow::getFollowed)
                 .map(UserSummaryResponse::new);
+    }
+
+    public FollowStatusResponse getFollowStatus(String username, Long userId) {
+        User follower = userRepository.findByUsername(username)
+                .orElseThrow(() -> new UserNotFoundException(
+                        "Follower user not found with username: %s".formatted(username))
+                );
+        User followed = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException(
+                        "Followed user not found with ID: %d".formatted(userId))
+                );
+        boolean following = followRepository.findByFollowerAndFollowed(follower, followed).isPresent();
+        return new FollowStatusResponse(following);
     }
 
     public void followUser(String username, Long userId) {
@@ -66,6 +86,7 @@ public class FollowService {
         follow.setFollowed(followed);
         follow.setCreatedAt(OffsetDateTime.now());
         followRepository.save(follow);
+        feedCacheService.invalidate();
 
         log.info("User with ID={} followed user with ID={}", follower.getId(), followed.getId());
         logFollowSafely(follower, followed, false);
@@ -92,6 +113,7 @@ public class FollowService {
                                 .formatted(follower.getId(), followed.getId()))
                 );
         followRepository.delete(follow);
+        feedCacheService.invalidate();
 
         log.info("User with ID={} unfollowed user with ID={}", follower.getId(), followed.getId());
         logFollowSafely(follower, followed, true);

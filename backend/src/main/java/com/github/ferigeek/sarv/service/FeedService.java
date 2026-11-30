@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -29,12 +30,19 @@ public class FeedService {
     private final UserRepository userRepository;
     private final RecommendationClient recommendationClient;
     private final EventLogService eventLogService;
+    private final FeedCacheService feedCacheService;
 
-    public FeedService(PostRepository postRepository, UserRepository userRepository, RecommendationClient recommendationClient, EventLogService eventLogService) {
+    public FeedService(
+            PostRepository postRepository,
+            UserRepository userRepository,
+            RecommendationClient recommendationClient,
+            EventLogService eventLogService,
+            FeedCacheService feedCacheService) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.recommendationClient = recommendationClient;
         this.eventLogService = eventLogService;
+        this.feedCacheService = feedCacheService;
     }
 
     @Transactional
@@ -42,6 +50,28 @@ public class FeedService {
         Page<PostResponse> page = fetchChronological(pageable);
         logFeedRequestSafely(username, "chronological");
         return page;
+    }
+
+    @Transactional
+    public Page<PostResponse> getFollowing(Pageable pageable, String username) {
+        Long userId = userRepository.findByUsername(username)
+                .orElseThrow(() -> new UserNotFoundException("User not found with username: %s".formatted(username)))
+                .getId();
+        String cacheKey = "following:%d:%d:%d".formatted(
+                userId, pageable.getPageNumber(), pageable.getPageSize());
+        Optional<FeedCacheService.CachedFeed> cached = feedCacheService.get(cacheKey);
+        if (cached.isPresent()) {
+            Page<PostResponse> page = hydrateCached(cached.get(), pageable);
+            logFeedRequestSafely(username, "following");
+            return page;
+        }
+
+        Page<Post> page = postRepository.findFollowingFeed(userId, pageable);
+        List<Long> postIds = page.getContent().stream().map(Post::getId).toList();
+        feedCacheService.put(cacheKey, postIds, page.getTotalElements());
+        recordViews(postIds);
+        logFeedRequestSafely(username, "following");
+        return page.map(this::withRecordedView);
     }
 
     @Transactional
@@ -91,10 +121,45 @@ public class FeedService {
         }
     }
 
+    public void reportDwell(String username, String feedType, long durationMs, java.util.UUID sessionId) {
+        try {
+            eventLogService.logFeedDwell(username, feedType, durationMs, sessionId);
+        } catch (Exception e) {
+            log.warn("Failed to log feed dwell event username={} feedType={}", username, feedType, e);
+        }
+    }
+
     private Page<PostResponse> fetchChronological(Pageable pageable) {
+        String cacheKey = "chronological:%d:%d".formatted(
+                pageable.getPageNumber(), pageable.getPageSize());
+        Optional<FeedCacheService.CachedFeed> cached = feedCacheService.get(cacheKey);
+        if (cached.isPresent()) {
+            return hydrateCached(cached.get(), pageable);
+        }
+
         Page<Post> page = postRepository.findChronologicalFeed(pageable);
-        recordViews(page.getContent().stream().map(Post::getId).toList());
+        List<Long> postIds = page.getContent().stream().map(Post::getId).toList();
+        feedCacheService.put(cacheKey, postIds, page.getTotalElements());
+        recordViews(postIds);
         return page.map(this::withRecordedView);
+    }
+
+    private Page<PostResponse> hydrateCached(
+            FeedCacheService.CachedFeed cached, Pageable pageable) {
+        List<Long> ids = cached.ids();
+        if (ids.isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, cached.total());
+        }
+        Map<Long, Post> byId = postRepository.findAllByIdsFiltered(ids).stream()
+                .collect(Collectors.toMap(Post::getId, Function.identity()));
+        List<Post> visible = ids.stream().map(byId::get)
+                .filter(Objects::nonNull)
+                .toList();
+        recordViews(visible.stream().map(Post::getId).toList());
+        List<PostResponse> content = visible.stream()
+                .map(this::withRecordedView)
+                .toList();
+        return new PageImpl<>(content, pageable, cached.total());
     }
 
     private void logFeedRequestSafely(String username, String feedType) {

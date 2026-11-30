@@ -1,5 +1,6 @@
 package com.github.ferigeek.sarv.controller;
 
+import com.github.ferigeek.sarv.dto.response.FollowStatusResponse;
 import com.github.ferigeek.sarv.dto.response.UserSummaryResponse;
 import com.github.ferigeek.sarv.service.FollowService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,13 @@ public class FollowController {
             @PathVariable Long userId,
             @PageableDefault(size = 20, sort = "followed.username") Pageable pageable) {
         return followService.getFollowing(userId, pageable);
+    }
+
+    @GetMapping("/{userId}/followers/status")
+    public FollowStatusResponse getFollowStatus(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return followService.getFollowStatus(userDetails.getUsername(), userId);
     }
 
     @PostMapping("/{userId}/followers")

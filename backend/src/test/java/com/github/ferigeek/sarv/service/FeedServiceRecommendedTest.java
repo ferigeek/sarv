@@ -44,6 +44,8 @@ class FeedServiceRecommendedTest {
     private RecommendationClient recommendationClient;
     @Mock
     private EventLogService eventLogService;
+    @Mock
+    private FeedCacheService feedCacheService;
 
     @InjectMocks
     private FeedService feedService;
