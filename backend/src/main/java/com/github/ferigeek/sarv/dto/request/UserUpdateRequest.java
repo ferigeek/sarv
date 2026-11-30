@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 public class UserUpdateRequest {
 
     @NotBlank
-    @Size(min = 2)
+    @Size(min = 2, max = 50)
     private String displayName;
 
     @Size(min = 2, max = 255)

@@ -63,6 +63,12 @@ public class PostService {
         return new PostResponse(post);
     }
 
+    public PostResponse getPostPreview(Long postId) {
+        Post post = postRepository.findByIdAndDeletedAtIsNull(postId)
+                .orElseThrow(() -> new PostNotFoundException(postId));
+        return new PostResponse(post);
+    }
+
     public void reportPostDwell(Long postId, String username, long durationMs, UUID sessionId, DwellSource source) {
         Post post = postRepository.findByIdAndDeletedAtIsNull(postId)
                 .orElseThrow(() -> new PostNotFoundException(postId));
@@ -313,7 +319,7 @@ public class PostService {
             return;
         }
         try {
-            eventLogService.logPostView(username, post, sessionId);
+            AfterCommit.run(() -> eventLogService.logPostView(username, post, sessionId));
         } catch (Exception e) {
             log.warn("Failed to log post view event postId={} username={}", post.getId(), username, e);
         }

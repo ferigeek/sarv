@@ -3,6 +3,7 @@ package com.github.ferigeek.sarv.controller;
 import com.github.ferigeek.sarv.dto.response.FollowStatusResponse;
 import com.github.ferigeek.sarv.dto.response.UserSummaryResponse;
 import com.github.ferigeek.sarv.service.FollowService;
+import jakarta.validation.constraints.Positive;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -25,34 +26,34 @@ public class FollowController {
 
     @GetMapping("/{userId}/followers")
     public Page<UserSummaryResponse> getFollowers(
-            @PathVariable Long userId,
+            @Positive @PathVariable Long userId,
             @PageableDefault(size = 20, sort = "follower.username") Pageable pageable) {
         return followService.getFollowers(userId, pageable);
     }
 
     @GetMapping("/{userId}/following")
     public Page<UserSummaryResponse> getFollowings(
-            @PathVariable Long userId,
+            @Positive @PathVariable Long userId,
             @PageableDefault(size = 20, sort = "followed.username") Pageable pageable) {
         return followService.getFollowing(userId, pageable);
     }
 
     @GetMapping("/{userId}/followers/status")
     public FollowStatusResponse getFollowStatus(
-            @PathVariable Long userId,
+            @Positive @PathVariable Long userId,
             @AuthenticationPrincipal UserDetails userDetails) {
         return followService.getFollowStatus(userDetails.getUsername(), userId);
     }
 
     @PostMapping("/{userId}/followers")
     @ResponseStatus(HttpStatus.CREATED)
-    public void followUser(@PathVariable Long userId, @AuthenticationPrincipal UserDetails userDetails) {
+    public void followUser(@Positive @PathVariable Long userId, @AuthenticationPrincipal UserDetails userDetails) {
         followService.followUser(userDetails.getUsername(), userId);
     }
 
     @DeleteMapping("/{userId}/followers")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unfollowUser(@PathVariable Long userId, @AuthenticationPrincipal UserDetails userDetails) {
+    public void unfollowUser(@Positive @PathVariable Long userId, @AuthenticationPrincipal UserDetails userDetails) {
         followService.unfollowUser(userDetails.getUsername(), userId);
     }
 }

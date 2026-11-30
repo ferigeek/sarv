@@ -9,9 +9,11 @@ import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -37,14 +39,19 @@ public class LocalStorageService implements ObjectStorageService {
     public StoredObject uploadObject(byte[] bytes, String mimeType) {
         String sha256 = sha256(bytes);
         Path filePath = storageDir.resolve(sha256);
+        Path temporaryFile = null;
 
         try {
-            Files.write(filePath, bytes, StandardOpenOption.CREATE_NEW);
+            temporaryFile = Files.createTempFile(storageDir, ".upload-", ".tmp");
+            Files.write(temporaryFile, bytes, StandardOpenOption.TRUNCATE_EXISTING);
+            moveIntoPlace(temporaryFile, filePath);
         } catch (FileAlreadyExistsException e) {
             log.debug("Storage deduplicated sha256={}", sha256);
         } catch (IOException e) {
             log.error("Failed to store file sha256={}", sha256, e);
             throw new StorageException("Failed to store file", e);
+        } finally {
+            deleteTemporaryFile(temporaryFile);
         }
 
         return new StoredObject(sha256, mimeType, bytes.length, sha256);
@@ -86,6 +93,25 @@ public class LocalStorageService implements ObjectStorageService {
         } catch (IOException e) {
             log.error("Failed to delete file from storage", e);
             throw new StorageException("Failed to delete file: " + objectKey, e);
+        }
+    }
+
+    private void moveIntoPlace(Path temporaryFile, Path filePath) throws IOException {
+        try {
+            Files.move(temporaryFile, filePath, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(temporaryFile, filePath);
+        }
+    }
+
+    private void deleteTemporaryFile(Path temporaryFile) {
+        if (temporaryFile == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(temporaryFile);
+        } catch (IOException e) {
+            log.warn("Failed to clean up temporary upload file {}", temporaryFile, e);
         }
     }
 

@@ -47,6 +47,11 @@ public class PostController {
         return postService.getPost(postId, username, sessionId);
     }
 
+    @GetMapping("/posts/{postId}/preview")
+    public PostResponse getPostPreview(@Positive @PathVariable Long postId) {
+        return postService.getPostPreview(postId);
+    }
+
     @PostMapping("/posts")
     public ResponseEntity<?> createPost(
             @Valid @RequestBody PostRequest postRequest,

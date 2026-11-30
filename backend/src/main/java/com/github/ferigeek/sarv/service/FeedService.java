@@ -167,7 +167,7 @@ public class FeedService {
             return;
         }
         try {
-            eventLogService.logFeedRequest(username, feedType);
+            AfterCommit.run(() -> eventLogService.logFeedRequest(username, feedType));
         } catch (Exception e) {
             log.warn("Failed to log feed request event username={} feedType={}", username, feedType, e);
         }

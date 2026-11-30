@@ -121,7 +121,7 @@ public class FollowService {
 
     private void logFollowSafely(User follower, User followed, boolean isUnfollow) {
         try {
-            eventLogService.logFollow(follower, followed, isUnfollow);
+            AfterCommit.run(() -> eventLogService.logFollow(follower, followed, isUnfollow));
         } catch (Exception e) {
             log.warn("Failed to log follow event followerId={} followedId={}", follower.getId(), followed.getId(), e);
         }

@@ -158,7 +158,7 @@ public class ReactionService {
             return;
         }
         try {
-            eventLogService.logReaction(username, post, reactionType);
+            AfterCommit.run(() -> eventLogService.logReaction(username, post, reactionType));
         } catch (Exception e) {
             log.warn("Failed to log reaction event postId={} username={}", post.getId(), username, e);
         }
