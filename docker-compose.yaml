@@ -31,6 +31,12 @@ services:
       RECOMMENDATION_URL: ${RECOMMENDATION_URL:-http://recommendation:8000}
       ANALYTICS_URL: http://analytics_api:8001
       ANALYTICS_TIMEOUT_MS: ${ANALYTICS_TIMEOUT_MS:-2000}
+      RECOMMENDATION_TIMEOUT_MS: ${RECOMMENDATION_TIMEOUT_MS:-1500}
+      FEED_CACHE_TTL_SECONDS: ${FEED_CACHE_TTL_SECONDS:-15}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_LOGIN_PER_MINUTE: ${RATE_LIMIT_LOGIN_PER_MINUTE:-10}
+      RATE_LIMIT_REGISTER_PER_MINUTE: ${RATE_LIMIT_REGISTER_PER_MINUTE:-5}
+      RATE_LIMIT_UPLOAD_PER_MINUTE: ${RATE_LIMIT_UPLOAD_PER_MINUTE:-20}
       SPRING_DATA_REDIS_URL: redis://redis:6379/0
     ports:
       - "8080:8080"
@@ -134,6 +140,7 @@ services:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+      ANALYTICS_DB_NAME: ${ANALYTICS_DB_NAME:-sarv_analytics}
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
