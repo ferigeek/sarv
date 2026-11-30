@@ -1,0 +1,58 @@
+groups:
+  - name: sarv-availability
+    rules:
+      - alert: SarvBackendDown
+        expr: up{job="sarv-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Sarv core backend is unavailable
+          description: Prometheus has failed to scrape the backend for one minute.
+
+      - alert: SarvDatabaseDown
+        expr: pg_up{job="sarv-postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Sarv PostgreSQL is unavailable
+          description: The PostgreSQL exporter cannot reach the primary database.
+
+      - alert: SarvAnalyticsDown
+        expr: up{job="sarv-analytics"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Sarv analytics API is unavailable
+          description: The analytics dashboard API has not been reachable for two minutes.
+
+      - alert: SarvHighErrorRate
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="sarv-backend",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_server_requests_seconds_count{job="sarv-backend"}[5m])), 0.001)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Sarv backend error rate is elevated
+          description: More than 5% of backend requests have failed for five minutes.
+
+      - alert: SarvHighP99Latency
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum by (le) (
+              rate(http_server_requests_seconds_bucket{job="sarv-backend"}[5m])
+            )
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Sarv backend p99 latency is above two seconds
+          description: The core backend has sustained high tail latency for five minutes.

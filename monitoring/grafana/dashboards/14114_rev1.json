@@ -1334,7 +1334,7 @@
         "multi": false,
         "name": "instance",
         "options": [],
-        "query": "label_values(up{job=~\"postgres.*\"},instance)",
+        "query": "label_values(up{job=\"sarv-postgres\"},instance)",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,
