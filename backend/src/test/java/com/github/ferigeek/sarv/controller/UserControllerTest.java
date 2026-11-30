@@ -647,6 +647,21 @@ class UserControllerTest {
         }
 
         @Test
+        @DisplayName("should accept empty bio and location so they can be cleared")
+        void shouldAcceptEmptyOptionalFields() throws Exception {
+            UserUpdateRequest req = new UserUpdateRequest(
+                    "Valid Name", "", "", null, Gender.RATHER_NOT_TO_SAY);
+            when(userService.updateUser(eq("alice"), any())).thenReturn(
+                    userResponse(1L, "alice", "Valid Name", Gender.RATHER_NOT_TO_SAY, null, UserStatus.ACTIVE));
+
+            mockMvc.perform(put("/api/users/me")
+                            .with(user(testUser("alice")))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(req)))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
         @DisplayName("should accept all Gender values")
         void shouldAcceptAllGenders() throws Exception {
             for (Gender g : Gender.values()) {
