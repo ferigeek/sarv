@@ -92,6 +92,7 @@ Profile update fields: `displayName` (required, ≥2 chars), `bio` (optional), `
 |--------|------|------|-------------|
 | GET | `/api/users/{userId}/followers` | bearer | Paginated list of the user's followers |
 | GET | `/api/users/{userId}/following` | bearer | Paginated list of the users the user follows |
+| GET | `/api/users/{userId}/followers/status` | bearer | Returns `{"following": true|false}` for the authenticated caller and target user |
 | POST | `/api/users/{userId}/followers` | bearer | Follows the user; `201 Created`; logs `FOLLOW_USER` |
 | DELETE | `/api/users/{userId}/followers` | bearer | Unfollows the user; `204 No Content`; logs `UNFOLLOW_USER` |
 
@@ -101,7 +102,7 @@ Self-following is prevented by a database check constraint.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/posts/{postId}` | bearer | Returns the post and increments its `view_count`; logs `VIEW_POST` (accepts optional `X-Session-Id`, stored on the event row; malformed UUID is rejected with `400`) |
+| GET | `/api/posts/{postId}` | bearer | Returns a visible post and atomically increments `view_count`; logs `VIEW_POST` (accepts optional `X-Session-Id`, stored on the event row; malformed UUID is rejected with `400`) |
 | POST | `/api/posts/{postId}/dwell` | bearer | Reports visible time on the post; `204 No Content`, never increments `view_count`; logs `VIEW_POST` with `metadata {duration_ms, source}` |
 | GET | `/api/posts/{postId}/author` | bearer | Returns the author's id, username, display name and avatar id (`UserSummaryResponse`); does not log `VIEW_PROFILE`, so feed card headers don't pollute profile-view analytics |
 | GET | `/api/posts/search?query=` | bearer | Searches post text (case-insensitive, partial match), paginated; blank `query` is rejected with `400`; default `size=10, sort=createdAt,DESC` |
@@ -119,7 +120,7 @@ A post is created from: `postCategory`, `content` (max 280 chars), `mediaId`, `p
 | QUOTE | at least one required | forbidden | required |
 | REPOST | both forbidden | forbidden | required |
 
-Invalid combinations are rejected with `400 Bad Request` (`PostNotValidException`). Creating a `COMMENT` atomically increments the parent post's `comment_count`. Post update uses `PUT` semantics so that a field can be explicitly cleared with `null`. Deleting a post sets `deleted_at` and clears the author reference (soft delete).
+Invalid combinations are rejected with `400 Bad Request` (`PostNotValidException`). Creating a `COMMENT` atomically increments the parent post's `comment_count`. Post update uses `PUT` semantics so that a field can be explicitly cleared with `null`. Deleting a post sets `deleted_at` while preserving the required author reference; deleted posts are excluded from reads and feeds (soft delete).
 
 ### Reactions (`/api/posts/{postId}/reactions`)
 
@@ -135,10 +136,12 @@ A user can have at most one reaction per post (unique constraint on `post_id + u
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/feed/chronological` | bearer | Chronological feed — `deletedAt IS NULL` ordered `createdAt DESC`. Default `page=0,size=20,sort=createdAt,DESC` (`@PageableDefault`); client `sort` honored |
+| GET | `/api/feed/chronological` | bearer | Global chronological feed — `deletedAt IS NULL` ordered `createdAt DESC, id DESC`. Default `page=0,size=20`; client `sort` is ignored |
+| GET | `/api/feed/following` | bearer | Posts from accounts the authenticated user follows, ordered `createdAt DESC, id DESC`; paginated and logs `feed_type=following` |
 | GET | `/api/feed/recommended` | bearer | Personalized ranked feed — forwards `page/size` to `GET http://recommendation:8000/feed?user_id=&page=&size=` ( `RecommendationClient`, `RestClientConfig` timeout 1500 ms), `score desc` order, **ignores any `sort` param** (sanitized to unsorted `PageRequest`), graceful fallback to chronological on empty/timeout/5xx |
+| POST | `/api/feed/dwell` | bearer | Records total visible feed-session time (`durationMs` 1–1,800,000, `feedType`, optional session ID) as `FEED_DWELL`; `204 No Content` |
 
-Both endpoints require `Authorization: Bearer <token>` and return `Page<PostResponse>` with identical shape:
+All feed endpoints require `Authorization: Bearer <token>` and the two GET endpoints return `Page<PostResponse>` with identical shape:
 
 ```json
 {
@@ -164,13 +167,15 @@ Both endpoints require `Authorization: Bearer <token>` and return `Page<PostResp
 ```
 
 **Request:**
-`GET /api/feed/chronological?page=0&size=20&sort=createdAt,desc` and `GET /api/feed/recommended?page=1&size=10` (any `sort` on recommended is ignored; ranking is always server-side). Empty feed returns `content: []` with `totalElements: 0`.
+`GET /api/feed/chronological?page=0&size=20`, `GET /api/feed/following?page=0&size=20`, and `GET /api/feed/recommended?page=1&size=10` (`sort` is ignored on all three; ordering is always server-side). Empty feed returns `content: []` with `totalElements: 0`.
 
 **Business rules:**
 - Soft-delete filter — both `findChronologicalFeed` and `findAllByIdsFiltered` filter `deletedAt IS NULL`.
 - View counting — every post served from either feed endpoint gets one view via an atomic bulk increment (`incrementViewCounts`), and the returned `PostResponse` already reflects it; deleted/missing hydrated posts are excluded from the increment.
 - Rank-order preservation — recommended hydrates via `findAllByIdsFiltered` and reorders in-memory to preserve `score desc` order; invalid `post_id` strings are skipped, deleted/missing posts are dropped but `total` still reflects recommendation `total` (may cause pagination holes on last page).
-- Pagination — chronological `total` = DB count; recommended `total` = recommendation `total` before filtering (fallback to `content.size()` if legacy).
+- Pagination — global and following feeds use their DB count; recommended `total` = recommendation `total` before filtering (fallback to `content.size()` if legacy).
+- Cache — global/following page IDs are cached under a version key for 15 seconds (`feed.cache.ttl-seconds`). Hydration and per-request view recording still occur. Redis unavailability bypasses the cache. Metrics: `sarv_feed_cache_total{result=hit|miss|error}`.
+- Feed-session telemetry — `POST /api/feed/dwell` measures total visible time for one tab visit, separately from per-post dwell. Session IDs group tab activity but are not authentication.
 
 **Errors:**
 `403 Forbidden` when unauthenticated, `404 Not Found` `User not found with username: <ghost>` on recommended only (username lookup), `405 Method Not Allowed` for `POST/PUT/DELETE` on same path, `400 Bad Request` for `?page=abc` (`MethodArgumentTypeMismatchException`), `500 Internal Server Error` only if both recommendation and chronological fail. Recommendation timeout/5xx/empty body/parse failure never returns 5xx — it logs `WARN` and returns chronological page transparently.
@@ -188,7 +193,16 @@ Both endpoints log `REQUEST_FEED` with `metadata {feed_type: chronological|recom
 | GET | `/api/media/{mediaId}` | bearer | Streams the stored file with its MIME type |
 | GET | `/api/media/{mediaId}/metadata` | bearer | Returns metadata: `id`, `size`, `name`, `mimeType`, `createdAt` |
 
-Uploads are content-addressed by SHA-256, so identical content is stored only once. Re-uploading bytes that already exist returns the existing `{id, url}` with `201 Created` instead of failing — no duplicate `Media` row is created (a concurrent-race fallback resolves to the winner's row).
+Uploads are content-addressed by SHA-256, so identical bytes share one file on
+disk. Media metadata is scoped per owner: re-uploading identical bytes as the
+same user returns that user's existing `{id, url}`, while another user receives
+their own metadata row. This prevents callers from attaching media owned by
+someone else.
+
+Supported media types are JPEG, PNG, GIF, WebP, MP4, and WebM. The service
+rejects empty files, unsupported types, and content whose magic bytes do not
+match its declared MIME type. Downloads are returned with `nosniff` and safe
+inline disposition headers.
 
 ---
 
@@ -220,11 +234,13 @@ Media binaries are stored on the **local filesystem** — object storage is not 
 User behavior is recorded by explicit, best-effort calls to `EventLogService` from the service layer:
 
 - Service methods call `eventLogService.logX(...)` (e.g. `logLogin`, `logProfileView`, `logFeedRequest`) wrapped in `logXSafely` helpers that swallow failures, so analytics never breaks the request.
-- The `EventLogService` methods are `@Async`: events are persisted out of band in a separate thread.
+- The `EventLogService` methods are `@Async`: events are persisted out of band on a bounded executor with caller-runs backpressure.
+- Events that reference newly created users or posts are scheduled after the surrounding transaction commits, avoiding foreign-key/visibility races.
+- `sarv_event_log_persisted_total` and `sarv_event_log_failed_total` expose persistence outcomes and persistence failures are logged with their exception.
 - The `event_logs` schema also includes `session_id` (groups actions of one usage session; unrelated to JWT) and `metadata` (JSONB, for event-specific information). The session id is frontend-owned (one UUID per tab visit) and arrives via the `X-Session-Id` header, with the dwell body as fallback. Per-type `metadata` conventions: `REQUEST_FEED` holds `{feed_type: chronological|recommended}`; dwell reports hold `{duration_ms, source: DETAIL|FEED}`.
 - `VIEW_POST` therefore has two shapes: bare impression rows (written by `GET /api/posts/{postId}`) and dwell rows (written by `POST /api/posts/{postId}/dwell`, `durationMs` validated `1..1800000`). View counts must exclude dwell rows (`metadata ? 'duration_ms'`); engagement is `AVG((metadata->>'duration_ms')::bigint)` over dwell rows. Rows of one visit pair up via `(user_id, post_id, session_id)` ordered by `created_at`.
 
-Event types: `VIEW_POST`, `LIKE_POST`, `DISLIKE_POST`, `CREATE_COMMENT`, `REPOST_POST`, `QUOTE_POST`, `FOLLOW_USER`, `UNFOLLOW_USER`, `VIEW_PROFILE`, `CREATE_POST`, `REQUEST_FEED`, `LOGIN`, `REGISTER`. `REQUEST_FEED` is produced by both feed endpoints (`GET /api/feed/chronological` and `GET /api/feed/recommended`). Quote posts map to `QUOTE_POST`; registration logs both `LOGIN` (automatic login) and `REGISTER`.
+Event types: `VIEW_POST`, `LIKE_POST`, `DISLIKE_POST`, `CREATE_COMMENT`, `REPOST_POST`, `QUOTE_POST`, `FOLLOW_USER`, `UNFOLLOW_USER`, `VIEW_PROFILE`, `CREATE_POST`, `REQUEST_FEED`, `LOGIN`, `REGISTER`, `FEED_DWELL`. `REQUEST_FEED` is produced by chronological, following, and recommended feeds. Quote posts map to `QUOTE_POST`; registration logs both `LOGIN` (automatic login) and `REGISTER`. `FEED_DWELL` stores `{feed_type, duration_ms}` and measures total visible time in a feed tab visit.
 
 ---
 
@@ -240,6 +256,7 @@ All errors are converted to RFC 9457 `ProblemDetail` responses by `GlobalExcepti
 | Duplicate username | `409 Conflict` |
 | Duplicate resource races (data-integrity violations) | `409 Conflict` |
 | Bad credentials / authentication failure | `401 Unauthorized` |
+| Redis-backed auth/upload rate limit exceeded | `429 Too Many Requests` |
 | Wrong HTTP method on an existing path | `405 Method Not Allowed` |
 | Escaped downstream recommendation failure | `502 Bad Gateway` |
 | Storage failures and unexpected exceptions | `500 Internal Server Error` |
@@ -256,7 +273,7 @@ List endpoints return Spring Data `Page` objects with `page`, `size`, `totalElem
 
 ## Database & Migrations
 
-- Schema is managed exclusively by Flyway migrations in `backend/src/main/resources/db/migration/` (`V1` initial schema through `V7` register and quote-post event types).
+- Schema is managed exclusively by Flyway migrations in `backend/src/main/resources/db/migration/` (`V1` initial schema through `V10` owner-scoped media deduplication). V9 adds reaction/counter integrity constraints, a deterministic visible-feed index, and the `FEED_DWELL` event type; V10 scopes media metadata uniqueness to `(sha_256, owner_id)`.
 - Hibernate is configured with `ddl-auto=validate`, so entity mappings are checked against the migrated schema at startup.
 - The full schema is described in [4-Database.md](./4-Database.md).
 
@@ -276,8 +293,20 @@ Required environment variables (see `.env.example` at the repository root):
 | `STORAGE_DIR` | Media storage directory (default `uploads`) |
 | `RECOMMENDATION_URL` | Base URL of recommendation service (default `http://recommendation:8000`; `http://localhost:8000` locally) |
 | `RECOMMENDATION_TIMEOUT_MS` | HTTP timeout for recommendation calls in ms (default `1500`; `500` in tests) |
+| `FEED_CACHE_TTL_SECONDS` | TTL for cached chronological/following page IDs (default `15`) |
+| `SPRING_DATA_REDIS_URL` | Redis connection URL (Compose uses `redis://redis:6379/0`) |
+| `RATE_LIMIT_ENABLED` | Enable Redis-backed auth/upload rate limits (default `true`; disabled in tests) |
+| `RATE_LIMIT_LOGIN_PER_MINUTE` | Login attempts per IP per minute (default `10`) |
+| `RATE_LIMIT_REGISTER_PER_MINUTE` | Registration attempts per IP per minute (default `5`) |
+| `RATE_LIMIT_UPLOAD_PER_MINUTE` | Upload attempts per IP per minute (default `20`) |
 
 File uploads are limited to 50 MB per request (`spring.servlet.multipart`).
+
+Redis-backed limits protect login, registration, and upload endpoints. Limits are
+per client IP and fixed one-minute windows; a Redis outage fails open so
+authentication remains available. Exceeding a limit returns `429` with
+`Retry-After: 60`. Isolated load-test environments should disable or raise these
+limits as documented in `load_tests/README.md`.
 
 ---
 
@@ -286,9 +315,10 @@ File uploads are limited to 50 MB per request (`spring.servlet.multipart`).
 The test suite covers:
 
 - **Controller tests** with MockMvc for all controllers including `FeedController` (chronological and recommended: pagination, auth, 404, 405, identical `Page<PostResponse>` shape, sort-ignored) and `PostController` (user posts, post comments with `sortBy`, reacted posts with `filter`, post search, validation, auth, pagination metadata).
-- **Service unit tests** for Auth, User, Follow, Post, Reaction, Media, and `Feed` (chronological: rank-independent mapping, view-count recording; recommended: rank-order hydration, empty/exception fallback to chronological, invalid `post_id` skip, deleted filtering, visible-only view increments, `UserNotFound` propagation, total metadata), plus `CustomUserDetailsService`.
-- **Repository tests** for post listings (user posts, comments with ordering, reacted posts with reaction-type filtering, content search), view/comment counter increments, and pagination.
-- H2 is gone from the test classpath. JPA tests run against real PostgreSQL via Testcontainers: the shared `PostgresContainerBase` (`support/`, `postgres:18-alpine`, `@ServiceConnection`) spins up a container per test class, Flyway runs the real `V1`–`V7` migrations, and Hibernate uses `ddl-auto=validate`. Docker is required to run the backend tests. `recommendation.base-url=http://localhost:8000` is stubbed in `src/test/resources/application.properties`.
+- **Service unit tests** for Auth, User, Follow, Post, Reaction, Media, and `Feed` (global, following, recommended, and feed dwell), plus `CustomUserDetailsService`.
+- **Repository tests** for followed-user feeds, visible/deleted posts, post listings, comments, reactions, search, counters, and pagination.
+- **Event persistence tests** use real PostgreSQL and assert login, post-dwell, and feed-dwell rows and metadata.
+- H2 is gone from the test classpath. JPA tests run against real PostgreSQL via Testcontainers: the shared `PostgresContainerBase` (`support/`, `postgres:18-alpine`, `@ServiceConnection`) spins up a container per test class, Flyway runs the real migrations, and Hibernate uses `ddl-auto=validate`. Docker is required to run the backend tests. `recommendation.base-url=http://localhost:8000` is stubbed in `src/test/resources/application.properties`.
 
 Run the tests from the `backend/` directory:
 
@@ -312,9 +342,10 @@ This starts PostgreSQL, the Core Backend (port `8080`), the Recommendation Servi
 
 ## Implementation Status
 
-The following components remain **designed but not yet implemented** in the Core Backend:
+Current status:
 
-- **Feed generation:** ✅ Implemented — `GET /api/feed/chronological` (`deletedAt IS NULL ORDER BY createdAt DESC`) and `GET /api/feed/recommended` (`RecommendationClient` → `GET /feed?user_id=&page=&size=` → hydration via `findAllByIdsFiltered` preserving rank order, graceful fallback to chronological on empty/timeout, identical `Page<PostResponse>` shape) with `REQUEST_FEED` logging and `PageableDefault(size=20)`.
-- **Recommendation integration:** ✅ Implemented — `RestClientConfig` (`recommendation.base-url` / `RECOMMENDATION_URL`, 1500 ms timeout), `RecommendationClient`/`RecommendationResponse`/`RankedPost`, `docker-compose.yaml` healthcheck on `GET /health`; see [Recommendation Service](./6-Recommendation.md).
-- **Monitoring:** ✅ Implemented — Actuator exposes `health,metrics,prometheus` (tagged `application=sarv`, percentile histograms on); Prometheus scrapes the backend plus Postgres/Redis/recommendation jobs (`monitoring/prometheus.yml`), Grafana ships provisioned dashboards (`monitoring/grafana/`).
-- **Redis:** declared as a dependency (`spring-boot-starter-data-redis`) and running in compose (with exporter). The analytics API uses Redis to cache topic reports, but the core backend does not use it yet — backend caching/rate limiting remain unimplemented.
+- **Feed generation:** ✅ Implemented — global chronology, authenticated followed-user feed, and recommended feed, all with deterministic pagination; chronological and following also record feed-session dwell.
+- **Recommendation integration:** ✅ Implemented — see [Recommendation Service](./6-Recommendation.md).
+- **Monitoring:** ✅ Implemented — Actuator exposes `health,metrics,prometheus`; Prometheus scrapes backend, exporters, recommendation, and analytics; Grafana provisions dashboards and Prometheus evaluates availability/error/latency alerts.
+- **Write integrity:** ✅ Implemented — soft deletion preserves the required author reference, hidden posts cannot be mutated, reaction values/counters are constrained, registration is transactional, and existing tokens are rejected for inactive accounts.
+- **Redis:** the analytics API caches topic reports, the core backend caches chronological/following feed page IDs for 15 seconds, and Redis backs login/registration/upload rate limits. Cache hits still perform hydration and view recording; Redis failures fail open. Post create/update/delete and follow/unfollow bump a cache version to invalidate old pages.

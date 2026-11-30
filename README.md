@@ -50,3 +50,73 @@ Analytics --> DB
 The full documentation, including architecture details, database design, and system workflows, is available on GitHub Pages:
 
 https://ferigeek.github.io/sarv/
+
+---
+
+## Quick start
+
+### Prerequisites
+
+- Docker Engine with Docker Compose
+- At least 4 GB of available memory for the full stack
+
+Create a local environment file and replace every placeholder secret:
+
+```bash
+cp .env.example .env
+```
+
+`JWT_SECRET` must be a random value of at least 32 bytes. Keep `.env` out of
+version control.
+
+Start the complete stack:
+
+```bash
+docker compose up --build
+```
+
+Services become available at:
+
+| Service | URL |
+|---|---|
+| Web client | http://localhost:3000 |
+| Core backend / Swagger UI | http://localhost:8080/swagger-ui.html |
+| Recommendation service | http://localhost:8000/docs |
+| Analytics API | http://localhost:8001/docs |
+| Analytics dashboard | http://localhost:3002 |
+| Grafana | http://localhost:3001 |
+| Prometheus | http://localhost:9090 |
+
+The analytics dashboard allows creation of one administrator account; public
+registration closes after that account exists.
+
+### Tests
+
+```bash
+# Core backend (Docker required for Testcontainers)
+cd backend && ./mvnw test
+
+# Web client
+cd frontend && npm ci && npm test && npm run typecheck && npm run lint
+
+# Analytics API
+cd intelligence/analytics/analytics-api && uv sync --locked
+uv run --frozen python -m unittest discover -s tests -v
+
+# Analytics dashboard
+cd intelligence/analytics/analytics-ui && npm ci
+npm run lint && node --test && npm run build
+```
+
+Load tests are documented in [`load_tests/README.md`](load_tests/README.md), and
+monitoring operation is documented in [`monitoring/README.md`](monitoring/README.md).
+
+## Project layout
+
+- `backend/` — Spring Boot core API
+- `frontend/` — React web client
+- `intelligence/recommendation/` — Python feed-ranking service
+- `intelligence/analytics/` — FastAPI reports API and React dashboard
+- `monitoring/` — Prometheus, Grafana, exporters, and alert rules
+- `load_tests/` — Locust traffic scenarios and seeding
+- `docs/` — bilingual MkDocs documentation

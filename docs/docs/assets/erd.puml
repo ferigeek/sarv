@@ -1,9 +1,9 @@
 @startuml
 ' Sarv database ERD — source of truth in PlantUML.
-' Reflects backend/src/main/resources/db/migration/V1..V7.
+' Reflects backend/src/main/resources/db/migration/V1..V10.
 ' (`*` = NOT NULL, `o` = nullable.)
 
-title Sarv — Database ERD (migrations V1..V7)
+title Sarv — Database ERD (migrations V1..V10)
 
 entity users {
   * id : bigint <<PK>> <<identity>>

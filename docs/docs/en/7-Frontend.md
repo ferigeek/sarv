@@ -9,7 +9,7 @@ The Frontend is a single-page application built with React 19 and TypeScript. It
 It supports:
 
 - Login, two-step registration, session restoration, and protected routes
-- Recommended and chronological feeds with pagination
+- Recommended, following, and global chronological feeds with pagination
 - Normal posts, comments, reposts, quotes, likes, dislikes, and media uploads
 - Post conversations with newest/most-liked reply sorting
 - Profiles, profile editing, avatars, follower/following lists, and follow controls
@@ -18,7 +18,8 @@ It supports:
 - People and post search
 - System, light, and dark themes
 - Content-level right-to-left and mixed-direction text support
-- Best-effort post dwell-time reporting for recommendations and analytics
+- Best-effort post and feed-session dwell-time reporting for recommendations and analytics
+- Owner-only post editing and deletion
 
 ## Technology stack
 
@@ -112,7 +113,7 @@ All requests are same-origin and receive `X-Session-Id`, a tab-scoped UUID store
 |---|---|
 | `api/auth.ts` | `POST /api/auth/login`, `POST /api/auth/register` |
 | `api/users.ts` | `GET/PUT /api/users/me`, `GET /api/users/me/summary`, `GET /api/users/{id}`, search, posts, reactions history, and stats |
-| `api/feed.ts` | `GET /api/feed/recommended`, `GET /api/feed/chronological` |
+| `api/feed.ts` | `GET /api/feed/recommended`, `GET /api/feed/following`, `GET /api/feed/chronological`, `POST /api/feed/dwell` |
 | `api/posts.ts` | Post detail/create/update/delete, search, author, comments, repost/quote creation, and dwell reporting |
 | `api/reactions.ts` | `GET/POST/DELETE /api/posts/{id}/reactions` |
 | `api/follows.ts` | Follower/following lists and follow/unfollow |
@@ -120,16 +121,17 @@ All requests are same-origin and receive `X-Session-Id`, a tab-scoped UUID store
 
 The client normalizes RFC 9457 `ProblemDetail` payloads to `ApiError`. Network failures produce a stable user-facing error. `Page<T>` mirrors the Spring page shape with zero-based page numbers.
 
-`api/posts.ts` retains `updatePost` and `deletePost` for the backend contract, but the UI does not expose post editing or deletion.
+Post owners can edit text and delete their posts from the post action menu. Reposts cannot be edited; deletion requires confirmation and refreshes the current feed or conversation.
 
 ## Feeds and post creation
 
-The Home feed defaults to **For You** and includes a **Latest** tab:
+The Home feed defaults to **For You** and includes **Following** and **Latest** tabs:
 
 - **For You** requests the recommended feed.
 - If that request fails or the first page is empty, it requests the chronological feed instead.
 - Authentication/authorization failures are not silently replaced by a second feed request.
-- **Latest** requests the chronological feed directly.
+- **Following** requests posts from accounts the user follows.
+- **Latest** requests the global chronological feed.
 - Page size is 20. The feed automatically loads the next page near the viewport end and also provides a visible “Load more posts” fallback.
 - Sequence counters prevent stale responses from replacing newer tab results.
 
@@ -166,7 +168,8 @@ Comment and quote posts contain an embedded original preview with a fallback whe
 
 `/liked` is the current user’s reacted-post history with Liked, Disliked, and All tabs. Follower/following pages show paginated user rows and follow controls.
 
-The backend does not expose an `isFollowing` field. The client currently derives follow state from the first 100 entries of the current user’s following list. This is a backend-contract limitation; a dedicated follow-status endpoint would remove it.
+Follow state comes from `GET /api/users/{id}/followers/status`, so profiles and
+follow lists remain correct for users following more than 100 accounts.
 
 ## Search
 
@@ -176,13 +179,15 @@ User avatars in search results still use authenticated blob loading through the 
 
 ## Dwell tracking
 
-The frontend supports the recommendation/analytics event pipeline by reporting visible time on posts:
+The frontend supports the recommendation/analytics event pipeline by reporting visible time on posts and on the whole feed:
 
 - Feed cards track only while at least 50% visible and report after at least one second.
 - The post detail route reports a single `DETAIL` measurement.
 - Measurement pauses while the document is hidden and caps at the backend maximum of 1,800,000 ms.
 - Final delivery on `pagehide` uses `fetch` with `keepalive: true`, since `sendBeacon` cannot attach the authorization header.
 - Reporting failures never surface to the user.
+- Feed tabs track total visible session time, pause while hidden, flush when the
+  tab or route changes, and send a final keepalive request on `pagehide`.
 
 ## Bidirectional text
 
@@ -206,12 +211,13 @@ Authors and handles are isolated as bidirectional inline elements so mixed Persi
 | Suite | Scope | Command |
 |---|---|---|
 | Unit/component | API client, token/session persistence, auth provider, theme provider, login, feed tabs and fallback, whole-card navigation, composer, post reactions/reposts, search, RTL content isolation, dwell reporting | `npm test` |
-| End-to-end | Authentication redirect, login, feed tabs, whole-card conversation navigation, Persian/English direction, composer, dark theme, sticky feed tabs, 320–390 px layouts, touch targets, full-screen phone dialogs, long RTL content, and phone profile editing | `npm run test:e2e` |
+| End-to-end (mocked) | Authentication redirect, login, feed tabs, whole-card conversation navigation, Persian/English direction, composer, dark theme, sticky feed tabs, 320–390 px layouts, touch targets, full-screen phone dialogs, long RTL content, and phone profile editing | `npm run test:e2e` |
+| Live API integration | Register two users, create a post, react, follow, verify the following feed, and record feed dwell against a running stack | `npx playwright test -c playwright.live.config.ts` (`SARV_LIVE_BASE_URL` defaults to `http://localhost:8080`) |
 | Type-check | Both workspaces | `npm run typecheck` |
 | Lint | Both workspaces | `npm run lint` |
 | Production build | Type-check plus Vite build | `npm run build` |
 
-Unit tests run in jsdom. Playwright uses the Vite development server and intercepts API requests, so browser tests do not require a running backend. The tests exercise observable behavior rather than implementation details.
+Unit tests run in jsdom. The default Playwright suite uses the Vite development server and intercepts API requests, so it does not require a running backend. A separate live configuration exercises registration, posting, reactions, follow state, the following feed, and feed-dwell telemetry against the real backend and database.
 
 ## Configuration and deployment
 
@@ -219,7 +225,7 @@ No frontend environment variables are required:
 
 - **Development:** Vite runs on port 5173 and proxies `/api` to `http://localhost:8080`.
 - **Production:** the multi-stage Dockerfile builds the workspace on Node 24 Alpine and copies `apps/web/dist` into nginx 1.27 Alpine.
-- **Nginx:** serves SPA routes through `index.html`, proxies `/api/` to `core_backend:8080`, permits uploads up to 25 MB, caches hashed static assets immutably, and leaves `index.html` uncached.
+- **Nginx:** serves SPA routes through `index.html`, proxies `/api/` to `core_backend:8080`, permits uploads up to 50 MB to match the backend, caches hashed static assets immutably, and leaves `index.html` uncached.
 - **Compose:** the `frontend` service exposes port 3000 and depends on a healthy Core Backend.
 
 ```bash
@@ -234,8 +240,8 @@ CI runs lint, type-check, unit tests, production build, and Chromium end-to-end 
 **Implemented**
 
 - JWT login, two-step registration, session restoration, protected routes, and expiry handling
-- For You and Latest feeds with fallback, pagination, and stale-response protection
-- Post creation with media upload progress, replies, reposts, quotes, reactions, and conversations
+- For You, Following, and Latest feeds with fallback, pagination, and stale-response protection
+- Post creation and owner-only editing/deletion with media upload progress, replies, reposts, quotes, reactions, and conversations
 - Whole-card post navigation with independently acting nested controls
 - Profiles, profile editing, avatars, followers/following, and reaction history
 - People/post search
@@ -249,7 +255,6 @@ CI runs lint, type-check, unit tests, production build, and Chromium end-to-end 
 **Deliberately not present**
 
 - Notifications and bookmarks
-- Post editing/deletion controls
 - Static hot-topics and platform-news placeholders
 
 See [5-Backend.md](./5-Backend.md) for API details and [3-Architecture.md](./3-Architecture.md) for how the client fits into the system.

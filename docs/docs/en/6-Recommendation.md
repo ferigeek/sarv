@@ -263,6 +263,7 @@ Recommended additions: `pytest` for `score_post` edge cases, candidate dedup, an
 - **Pagination:** Implemented server-side `score desc`
 - **Docker & healthcheck:** Implemented
 - **Integration:** Implemented (backend `RestClient` + fallback)
-- **Outstanding:** IDs-only contract, `from_followed` bug (follower vs following), `redis` caching (declared but unused), Python unit tests, metrics/Prometheus
+- **Metrics:** HTTP metrics are exposed at `/metrics` and scraped by Prometheus; domain-level fallback/ranking metrics remain outstanding.
+- **Outstanding:** IDs-only contract, `from_followed` bug (follower vs following), `redis` caching (declared but unused), Python unit tests, domain metrics/dashboard panels, empty-page fallback semantics
 
 See also [5-Backend.md](./5-Backend.md) and [3-Architecture.md](./3-Architecture.md).

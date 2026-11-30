@@ -39,7 +39,9 @@ Dashboard coverage:
 | Post topics | `GET /api/analytics/topics` |
 | User engagement | `GET /api/analytics/engagement` |
 | Peak hours | `GET /api/analytics/peak-hours` |
-| Viewing time | `GET /api/analytics/viewing-time` |
+| Post viewing time | `GET /api/analytics/viewing-time` |
+| Feed-session viewing time | `GET /api/analytics/feed-viewing-time` |
+| Trending/high-engagement posts | `GET /api/analytics/trending-posts` |
 | Most-active users | `GET /api/analytics/most-active-users` |
 
 ---
@@ -93,7 +95,7 @@ REDIS_URL=redis://localhost:6379/0
 
 Swagger UI is available at `http://localhost:8001/docs`.
 
-Register the first dashboard account:
+Register the first and only dashboard administrator account:
 
 ```bash
 curl -X POST http://localhost:8001/api/auth/register \
@@ -142,8 +144,8 @@ Features:
 - **Light, dark, and system themes.** The default follows the operating
   system; an explicit choice is persisted and a bootstrap script prevents a
   light-to-dark flash on first paint.
-- **Routes** for overview, activity, event breakdown, post topics, engagement,
-  peak hours, viewing time, and most-active users.
+- **Routes** for overview, activity, event breakdown, post topics, trending
+  posts, engagement, peak hours, viewing time, and most-active users.
 - **Shared report filters** in the header: 24-hour, 7-day, 30-day, and custom
   ranges, an interval selector, and manual refresh. Filters live in the URL
   and validate the API's 1000-bucket limit.
@@ -219,12 +221,14 @@ unset to use same-origin `/api`.
 
 ## Authentication
 
-Registration is open in this version. Accounts are independent of platform
-users and are stored in `dashboard_users` inside `sarv_analytics`.
+Registration bootstraps a single dashboard administrator account. It is open
+only while `dashboard_users` is empty and returns `403` afterward. Accounts are
+independent of platform users and are stored in `sarv_analytics`.
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/api/auth/register` | Create an account |
+| `GET` | `/api/auth/registration-status` | Public bootstrap availability |
+| `POST` | `/api/auth/register` | Create the first administrator account |
 | `POST` | `/api/auth/login` | Obtain a JWT |
 | `GET` | `/api/auth/me` | Return the authenticated account |
 
@@ -242,7 +246,8 @@ Registration and login bodies:
 - Send tokens as `Authorization: Bearer <token>`.
 - Missing, invalid, expired, or inactive-account tokens return `401`.
 
-For production, restrict registration or add an admin approval flow.
+For deployments that need additional dashboard users, add an authenticated
+administrator-managed account flow rather than reopening public registration.
 
 ---
 
@@ -392,6 +397,35 @@ Only `VIEW_POST` events with a valid `metadata.duration_ms` between 1 and
 1,800,000 ms are samples. Missing or unknown sources are grouped under
 `UNKNOWN`. Bucket averages are weighted by sample count.
 
+### `GET /api/analytics/feed-viewing-time`
+
+Average total visible feed-session duration across `FEED_DWELL` events. Durations
+must be between 1 and 1,800,000 ms. Buckets are zero-filled and bucket averages
+are based only on sessions in that interval.
+
+```json
+{
+  "start_time": "...",
+  "end_time": "...",
+  "interval": "1h",
+  "overall": { "average_duration_ms": 18500.0, "samples": 320 },
+  "buckets": [
+    {
+      "period_start": "...",
+      "average_duration_ms": 17200.0,
+      "samples": 18
+    }
+  ]
+}
+```
+
+### `GET /api/analytics/trending-posts`
+
+Non-deleted posts ranked by `likes + comments + views` within the selected range.
+`limit` defaults to 10 and accepts 1–50. Ties are broken by newest creation time
+and descending post ID. The response includes content excerpts, author identity,
+raw counters, and the engagement score.
+
 ### `GET /api/analytics/most-active-users`
 
 Users ranked by event count. `limit` defaults to 10 and accepts 1-100.
@@ -448,6 +482,11 @@ Responses carry an `X-Cache` header:
 Open endpoint that probes both databases. Returns `503` if either is
 unavailable.
 
+### `GET /metrics`
+
+Prometheus text exposition. It reports route-level request counts and duration
+summaries plus topic-cache `HIT`, `MISS`, and `BYPASS` counters.
+
 ---
 
 ## Migrations
@@ -484,6 +523,10 @@ Coverage includes:
 - grouping viewing time by source and weighted averages
 - leaderboard ranking
 - TF-IDF ranking, document frequency, empty vocabularies, and limits
+- Trending-post ranking, limits, and authentication
+- Feed-session viewing-time averages and zero-filled buckets
+- Single-administrator registration bootstrap
+- Prometheus metric exposition and request/cache counters
 - Redis hits, misses, bypass behavior, TTLs, and malformed cached responses
 
 `.github/workflows/analytics.yml` runs the suite on changes under
@@ -507,10 +550,12 @@ Coverage includes:
 
 ## Implementation status
 
-- Reports: implemented for activity, events, post topics, engagement, peak
-  hours, viewing time, and most-active users.
+- Reports: implemented for activity, events, post topics, trending posts,
+  engagement, peak hours, post viewing time, feed-session viewing time, and
+  most-active users.
 - Caching: Redis-backed topic reports with TTL and fail-open behavior.
-- Authentication: implemented (open registration, JWT bearer tokens).
+- Authentication: implemented (single-administrator bootstrap, JWT bearer tokens).
+- Observability: `/metrics` plus a Prometheus scrape target.
 - Migrations: implemented for dashboard accounts.
 - Deployment: Dockerfile and Compose services implemented for both the API
   and the dashboard.

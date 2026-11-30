@@ -119,7 +119,7 @@ config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
 | QUOTE | حداقل یکی الزامی | ممنوع | الزامی |
 | REPOST | هر دو ممنوع | ممنوع | الزامی |
 
-ترکیب‌های نامعتبر با `400 Bad Request` (`PostNotValidException`) رد می‌شوند. ایجاد `COMMENT` به‌صورت اتمیک `comment_count` پست والد را افزایش می‌دهد. به‌روزرسانی پست از معنای `PUT` استفاده می‌کند تا فیلد با `null` صریحاً پاک شود. حذف پست `deleted_at` را تنظیم و ارجاع نویسنده را پاک می‌کند (حذف نرم).
+ترکیب‌های نامعتبر با `400 Bad Request` (`PostNotValidException`) رد می‌شوند. ایجاد `COMMENT` به‌صورت اتمیک `comment_count` پست والد را افزایش می‌دهد. به‌روزرسانی پست از معنای `PUT` استفاده می‌کند تا فیلد با `null` صریحاً پاک شود. حذف پست `deleted_at` را تنظیم می‌کند و ارجاع اجباری نویسنده را حفظ می‌کند؛ پست حذف‌شده از خواندن‌ها و فیدها کنار گذاشته می‌شود (حذف نرم).
 
 ### واکنش‌ها (`/api/posts/{postId}/reactions`)
 
@@ -135,8 +135,10 @@ config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
 
 | متد | مسیر | احراز هویت | توضیح |
 |--------|------|------|-------------|
-| GET | `/api/feed/chronological` | bearer | فید زمانی — `deletedAt IS NULL` مرتب `createdAt DESC`. پیش‌فرض `page=0,size=20,sort=createdAt,DESC` (`@PageableDefault`)؛ پارامتر `sort` کلاینت اعمال می‌شود |
-| GET | `/api/feed/recommended` | bearer | فید شخصی‌سازی‌شده — ارسال `page/size` به `GET http://recommendation:8000/feed?user_id=&page=&size=` ( `RecommendationClient`، تایم‌اوت ۱۵۰۰ میلی‌ثانیه)، ترتیب `score desc`، **هر پارامتر `sort` نادیده گرفته می‌شود** (تبدیل به `PageRequest` بدون مرتب‌سازی)، تخریب مهربانانه به زمانی در صورت خالی/تایم‌اوت/خطای ۵۰۰ |
+| GET | `/api/feed/chronological` | bearer | فید زمانی عمومی — `deletedAt IS NULL` مرتب `createdAt DESC, id DESC`. پیش‌فرض `page=0,size=20`؛ پارامتر `sort` کلاینت نادیده گرفته می‌شود |
+| GET | `/api/feed/following` | bearer | پست‌های کاربران دنبال‌شده، مرتب `createdAt DESC, id DESC`؛ صفحه‌بندی‌شده و با ثبت `feed_type=following` |
+| GET | `/api/feed/recommended` | bearer | فید شخصی‌سازی‌شده — ارسال `page/size` به سرویس توصیه‌گر، ترتیب `score desc`، نادیده گرفتن `sort` کلاینت و تخریب مهربانانه به فید زمانی در خطا |
+| POST | `/api/feed/dwell` | bearer | ثبت زمان مشاهده کل نشست فید (`durationMs` بین ۱ تا ۱٬۸۰۰٬۰۰۰، `feedType` و شناسه نشست اختیاری) به‌صورت `FEED_DWELL`؛ پاسخ `204` |
 
 هر دو نقطه پایانی به `Authorization: Bearer <token>` نیاز دارند و `Page<PostResponse>` با شکل یکسان برمی‌گردانند:
 
@@ -164,7 +166,7 @@ config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
 ```
 
 **درخواست:**
-`GET /api/feed/chronological?page=0&size=20&sort=createdAt,desc` و `GET /api/feed/recommended?page=1&size=10` (هر `sort` در recommended نادیده گرفته می‌شود؛ رتبه‌بندی همیشه سمت سرور). فید خالی `content: []` با `totalElements: 0` برمی‌گرداند.
+`GET /api/feed/chronological?page=0&size=20`، `GET /api/feed/following?page=0&size=20` و `GET /api/feed/recommended?page=1&size=10` (`sort` در هر سه نادیده گرفته می‌شود). فید خالی `content: []` با `totalElements: 0` برمی‌گرداند.
 
 **قوانین کسب‌وکار:**
 - فیلتر حذف نرم — هر دو `findChronologicalFeed` و `findAllByIdsFiltered` روی `deletedAt IS NULL` فیلتر می‌کنند.
@@ -224,7 +226,7 @@ config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
 - اسکیمای `event_logs` شامل `session_id` (گروه‌بندی کنش‌های یک نشست کاربری؛ بی‌رابطه با JWT) و `metadata` (JSONB، برای اطلاعات خاص هر رویداد) نیز هست. شناسه نشست متعلق به فرانت‌اند است (یک UUID برای هر زبانه مرورگر) و با هدر `X-Session-Id` می‌آید و بدنه dwell جایگزین آن است. قرارداد `metadata` برای هر نوع رویداد: `REQUEST_FEED` برابر `{feed_type: chronological|recommended}` و گزارش‌های dwell برابر `{duration_ms, source: DETAIL|FEED}` است.
 - در نتیجه `VIEW_POST` دو شکل دارد: ردیف‌های بازدید خام (از `GET /api/posts/{postId}`) و ردیف‌های dwell (از `POST /api/posts/{postId}/dwell` با اعتبارسنجی `durationMs` در بازه `1..1800000`). شمارش بازدیدها باید ردیف‌های dwell را کنار بگذارد (`metadata ? 'duration_ms'`)؛ درگیری کاربر با میانگین `(metadata->>'duration_ms')::bigint` روی ردیف‌های dwell سنجیده می‌شود. ردیف‌های یک بازدید با `(user_id, post_id, session_id)` و ترتیب `created_at` به هم جفت می‌شوند.
 
-انواع رویداد: `VIEW_POST`, `LIKE_POST`, `DISLIKE_POST`, `CREATE_COMMENT`, `REPOST_POST`, `QUOTE_POST`, `FOLLOW_USER`, `UNFOLLOW_USER`, `VIEW_PROFILE`, `CREATE_POST`, `REQUEST_FEED`, `LOGIN`, `REGISTER`. `REQUEST_FEED` توسط هر دو نقطه پایانی فید (`GET /api/feed/chronological` و `GET /api/feed/recommended`) تولید می‌شود. پست‌های نقل‌قولی به `QUOTE_POST` نگاشت می‌شوند؛ ثبت‌نام هم `LOGIN` (ورود خودکار) و هم `REGISTER` ثبت می‌کند.
+انواع رویداد: `VIEW_POST`, `LIKE_POST`, `DISLIKE_POST`, `CREATE_COMMENT`, `REPOST_POST`, `QUOTE_POST`, `FOLLOW_USER`, `UNFOLLOW_USER`, `VIEW_PROFILE`, `CREATE_POST`, `REQUEST_FEED`, `LOGIN`, `REGISTER`, `FEED_DWELL`. `REQUEST_FEED` توسط فیدهای زمانی، دنبال‌شده‌ها و پیشنهادی تولید می‌شود. `FEED_DWELL` دارای `{feed_type, duration_ms}` است و زمان مشاهده کل نشست فید را نگه می‌دارد.
 
 ---
 
@@ -256,7 +258,7 @@ config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
 
 ## پایگاه داده و مهاجرت‌ها
 
-- اسکیما منحصراً با مهاجرت‌های Flyway در `backend/src/main/resources/db/migration/` مدیریت می‌شود (`V1` اسکیمای اولیه تا `V7` انواع رویداد ثبت‌نام و نقل‌قول).
+- اسکیما منحصراً با مهاجرت‌های Flyway در `backend/src/main/resources/db/migration/` مدیریت می‌شود (`V1` تا `V10`). نسخه ۹ قیدهای یکپارچگی واکنش/شمارنده، ایندکس ترتیب فید و نوع `FEED_DWELL` را اضافه می‌کند؛ نسخه ۱۰ یکتایی فراداده رسانه را به `(sha_256, owner_id)` محدود می‌کند.
 - Hibernate با `ddl-auto=validate` پیکربندی شده است؛ بنابراین نگاشت موجودیت‌ها هنگام راه‌اندازی با اسکیمای مهاجرت‌شده بررسی می‌شود.
 - اسکیمای کامل در [4-Database.md](./4-Database.md) شرح داده شده است.
 
@@ -288,7 +290,7 @@ config/       RestClientConfig (کلاینت HTTP توصیه‌گر)
 - **تست‌های کنترلر** با MockMvc برای همه کنترلرها از جمله `FeedController` (زمانی و پیشنهادی: صفحه‌بندی، احراز هویت، ۴۰۴، ۴۰۵، شکل یکسان `Page<PostResponse>`، نادیده‌گرفتن sort) و `PostController` (پست‌های کاربر، کامنت‌های پست با `sortBy`، پست‌های واکنش‌نشان‌داده‌شده با `filter`، جست‌وجوی پست، اعتبارسنجی، احراز هویت، فراداده صفحه‌بندی).
 - **تست‌های واحد سرویس** برای Auth, User, Follow, Post, Reaction, Media و `Feed` (زمانی: نگاشت مستقل از رتبه، ثبت تعداد بازدید؛ پیشنهادی: هیدراته با حفظ ترتیب رتبه، fallback خالی/استثنا به زمانی، نادیده‌گرفتن `post_id` نامعتبر، فیلتر حذف‌شده، افزایش بازدید فقط پست‌های قابل‌مشاهده، انتشار `UserNotFound`، فراداده total) به‌علاوه `CustomUserDetailsService`.
 - **تست‌های مخزن** برای فهرست‌های پست (پست‌های کاربر، کامنت‌ها با مرتب‌سازی، پست‌های واکنش‌نشان‌داده‌شده با فیلتر نوع واکنش، جست‌وجوی محتوا)، افزایش شمارنده‌های بازدید/کامنت و صفحه‌بندی.
-- H2 از وابستگی‌های تست حذف شده است. تست‌های JPA روی PostgreSQL واقعی با Testcontainers اجرا می‌شوند: کلاس پایه مشترک `PostgresContainerBase` (در `support/`، ایمیج `postgres:18-alpine`، اتصال با `@ServiceConnection`) برای هر کلاس تست یک کانتینر بالا می‌آورد، Flyway مهاجرت‌های واقعی `V1` تا `V7` را اجرا می‌کند و Hibernate با `ddl-auto=validate` کار می‌کند. اجرای تست‌های بک‌اند به Docker نیاز دارد. `recommendation.base-url=http://localhost:8000` در `src/test/resources/application.properties` شبیه‌سازی شده است.
+- H2 از وابستگی‌های تست حذف شده است. تست‌های JPA روی PostgreSQL واقعی با Testcontainers اجرا می‌شوند: کلاس پایه مشترک `PostgresContainerBase` (در `support/`، ایمیج `postgres:18-alpine`، اتصال با `@ServiceConnection`) برای هر کلاس تست یک کانتینر بالا می‌آورد، Flyway مهاجرت‌های واقعی `V1` تا `V10` را اجرا می‌کند و Hibernate با `ddl-auto=validate` کار می‌کند. اجرای تست‌های بک‌اند به Docker نیاز دارد. `recommendation.base-url=http://localhost:8000` در `src/test/resources/application.properties` شبیه‌سازی شده است.
 
 اجرای تست‌ها از دایرکتوری `backend/`:
 
@@ -312,9 +314,10 @@ docker compose up --build
 
 ## وضعیت پیاده‌سازی
 
-اجزای زیر همچنان **طراحی شده ولی هنوز در بک‌اند اصلی پیاده‌سازی نشده‌اند**:
+وضعیت فعلی:
 
-- **تولید فید:** ✅ پیاده‌سازی‌شده — `GET /api/feed/chronological` (`deletedAt IS NULL ORDER BY createdAt DESC`) و `GET /api/feed/recommended` (`RecommendationClient` → `GET /feed?user_id=&page=&size=` → هیدراته از طریق `findAllByIdsFiltered` با حفظ ترتیب رتبه، تخریب مهربانانه به زمانی در صورت خالی/تایم‌اوت، شکل یکسان `Page<PostResponse>`) با ثبت `REQUEST_FEED` و `PageableDefault(size=20)`.
-- **یکپارچه‌سازی با سرویس پیشنهاددهی:** ✅ پیاده‌سازی‌شده — `RestClientConfig` (`recommendation.base-url` / `RECOMMENDATION_URL`، تایم‌اوت ۱۵۰۰ میلی‌ثانیه)، `RecommendationClient`/`RecommendationResponse`/`RankedPost`، `docker-compose.yaml` با بررسی سلامت `GET /health`؛ به [سرویس توصیه‌گر](./6-Recommendation.md) مراجعه کنید.
-- **مانیتورینگ:** ✅ پیاده‌سازی‌شده — Actuator نقاط `health,metrics,prometheus` را اکسپوز می‌کند (تگ `application=sarv`، هیستوگرام پرسنتیل فعال)؛ Prometheus بک‌اند و جاب‌های Postgres/Redis/توصیه‌گر را اسکرپ می‌کند (`monitoring/prometheus.yml`) و Grafana داشبوردهای آماده دارد (`monitoring/grafana/`).
-- **Redis:** به عنوان وابستگی اعلام شده (`spring-boot-starter-data-redis`) و در compose اجرا می‌شود (با اکسپورتر). API تحلیل داده از Redis برای کش گزارش موضوعات استفاده می‌کند، اما بک‌اند اصلی هنوز از آن استفاده نمی‌کند — کش و محدودسازی نرخ بک‌اند پیاده‌سازی نشده‌اند.
+- **تولید فید:** ✅ پیاده‌سازی‌شده — فید زمانی عمومی، فید کاربران دنبال‌شده و فید پیشنهادی با صفحه‌بندی قطعی؛ فیدهای زمانی و دنبال‌شده‌ها زمان مشاهده نشست را نیز ثبت می‌کنند.
+- **یکپارچه‌سازی با سرویس پیشنهاددهی:** ✅ پیاده‌سازی‌شده — به [سرویس توصیه‌گر](./6-Recommendation.md) مراجعه کنید.
+- **مانیتورینگ:** ✅ پیاده‌سازی‌شده — Actuator نقاط `health,metrics,prometheus` را اکسپوز می‌کند؛ Prometheus بک‌اند، اکسپورترها، توصیه‌گر و تحلیل داده را اسکرپ می‌کند، Grafana داشبورد دارد و قواعد هشدار فعال‌اند.
+- **یکپارچگی نوشتن:** ✅ پیاده‌سازی‌شده — حذف نرم نویسنده را حفظ می‌کند، پست پنهان قابل تغییر نیست، واکنش‌ها/شمارنده‌ها محدود شده‌اند، ثبت‌نام تراکنشی است و توکن حساب غیرفعال رد می‌شود.
+- **Redis:** API تحلیل داده گزارش موضوعات را کش می‌کند، بک‌اند شناسه‌های صفحات فید زمانی/دنبال‌شده‌ها را برای ۱۵ ثانیه با نسخه‌بندی کش می‌کند و محدودسازی نرخ ورود/ثبت‌نام/آپلود بر پایه Redis است. خطای Redis باعث fail-open می‌شود.

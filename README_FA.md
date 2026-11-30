@@ -50,3 +50,61 @@ Analytics --> DB
 مستندات کامل پروژه، شامل جزئیات معماری، طراحی پایگاه داده و جریان‌های سیستم، در GitHub Pages در دسترس است:
 
 https://ferigeek.github.io/sarv/
+
+---
+
+## شروع سریع
+
+### پیش‌نیازها
+
+- Docker Engine و Docker Compose
+- حداقل ۴ گیگابایت حافظه آزاد برای اجرای کامل سرویس‌ها
+
+ابتدا فایل محیطی محلی بسازید و همه مقادیر نمونه را با مقادیر امن جایگزین کنید:
+
+```bash
+cp .env.example .env
+```
+
+مقدار `JWT_SECRET` باید تصادفی و حداقل ۳۲ بایت باشد. فایل `.env` نباید در Git ثبت شود.
+
+اجرای کامل سامانه:
+
+```bash
+docker compose up --build
+```
+
+| سرویس | نشانی |
+|---|---|
+| وب‌کلاینت | http://localhost:3000 |
+| مستندات Swagger بک‌اند | http://localhost:8080/swagger-ui.html |
+| سرویس توصیه‌گر | http://localhost:8000/docs |
+| API تحلیل داده | http://localhost:8001/docs |
+| داشبورد تحلیل داده | http://localhost:3002 |
+| Grafana | http://localhost:3001 |
+| Prometheus | http://localhost:9090 |
+
+داشبورد تحلیل داده امکان ساخت یک حساب مدیر را دارد و ثبت‌نام عمومی پس از ساخت آن بسته می‌شود.
+
+### آزمون‌ها
+
+```bash
+cd backend && ./mvnw test
+cd frontend && npm ci && npm test && npm run typecheck && npm run lint
+cd intelligence/analytics/analytics-api && uv sync --locked
+uv run --frozen python -m unittest discover -s tests -v
+cd intelligence/analytics/analytics-ui && npm ci
+npm run lint && node --test && npm run build
+```
+
+آزمون بار در [`load_tests/README.md`](load_tests/README.md) و راهنمای پایش در [`monitoring/README.md`](monitoring/README.md) توضیح داده شده است.
+
+## ساختار پروژه
+
+- `backend/` — API اصلی با Spring Boot
+- `frontend/` — وب‌کلاینت React
+- `intelligence/recommendation/` — سرویس رتبه‌بندی فید با Python
+- `intelligence/analytics/` — API گزارش‌ها با FastAPI و داشبورد React
+- `monitoring/` — Prometheus، Grafana، اکسپورترها و قواعد هشدار
+- `load_tests/` — سناریوهای بار Locust و داده‌سازی
+- `docs/` — مستندات دوزبانه MkDocs

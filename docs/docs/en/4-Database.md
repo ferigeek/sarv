@@ -66,8 +66,12 @@ Stores metadata for uploaded files. The file itself is stored on the backend's l
 Includes:
 - file size
 - MIME type
-- SHA-256 hash (unique; also used as the storage key, enabling deduplication)
+- SHA-256 hash (also used as the storage key)
 - owner reference
+
+Identical bytes share one stored file. Metadata deduplication is scoped to the
+owner, so different users uploading the same bytes receive separate media rows
+and cannot attach one another's media by guessing IDs.
 
 ### Event Logs
 Stores user activity events for analytics and machine learning.
@@ -90,7 +94,7 @@ User ID is nullable to allow anonymization.
 Additional fields (added in V4):
 
 - session_id (UUID) — groups the actions of one usage session; unrelated to JWT authentication. Populated from the `X-Session-Id` request header (post views and dwell reports); the value is generated per tab visit by the frontend
-- metadata (JSONB) — extra event-specific information that does not deserve its own column. Conventions per event type: `REQUEST_FEED` → `{feed_type}`, dwell `VIEW_POST` rows → `{duration_ms, source: DETAIL|FEED}` (bare `VIEW_POST` rows are impressions with no metadata)
+- metadata (JSONB) — extra event-specific information that does not deserve its own column. Conventions per event type: `REQUEST_FEED` → `{feed_type: chronological|following|recommended}`, dwell `VIEW_POST` rows → `{duration_ms, source: DETAIL|FEED}` (bare `VIEW_POST` rows are impressions with no metadata), and `FEED_DWELL` → `{feed_type, duration_ms}` for total feed-tab viewing time
 
 ---
 ## Enums
@@ -126,6 +130,7 @@ Additional fields (added in V4):
 - REQUEST_FEED
 - LOGIN
 - REGISTER
+- FEED_DWELL
 
 ---
 ## Relationships
@@ -143,7 +148,7 @@ Additional fields (added in V4):
 ## Deletion Strategy
 
 - Users: cascade delete posts, follows, reactions
-- Posts: deleted if user is deleted
+- Posts: soft-deleted by owners while preserving the required author reference; hard-deleted only through user cascade
 - Media: ownership is set to NULL if user is deleted
 - Event logs: user reference is set to NULL (for analytics preservation)
 
@@ -164,6 +169,17 @@ PostgreSQL does not index foreign key columns automatically, and the existing un
 The following index was added by migration `V8`:
 
 - event_logs (session_id, created_at) — session-timeline grouping (pairing impression rows with dwell rows, per-session aggregates)
+
+Migration `V9` adds:
+
+- A partial index on visible posts ordered by `(created_at DESC, id DESC)` for
+  deterministic global feed pagination.
+- Check constraints limiting reactions to `±1` and post counters to
+  non-negative values.
+
+Migration `V10` replaces global media hash uniqueness with an index on
+`(sha_256, owner_id)`, allowing content-addressed file reuse while keeping
+media ownership private.
 
 ---
 ## Analytics Database

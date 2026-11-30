@@ -15,14 +15,14 @@ Alongside the Core Backend, an Intelligence Layer is responsible for intelligent
 
 All structured application data is stored in PostgreSQL. Media files such as images and videos are stored on the local filesystem of the Core Backend (a dedicated directory that is exposed as a volume in the containerized deployment), while only their metadata and references are maintained in the database.
 
-A Monitoring Subsystem is also included to collect operational metrics and provide visibility into the runtime behavior of the platform. This subsystem is planned but not yet deployed.
+A Monitoring Subsystem collects operational metrics and provides visibility into the runtime behavior of the platform. It is deployed through Docker Compose.
 
 ```mermaid
 graph TD
     Client(Client / User)
     Frontend(Frontend / React SPA)
     LocalFileStorage[(Local File Storage / uploads directory)]
-    Monitoring(Monitoring System / planned)
+    Monitoring(Monitoring System)
 
     subgraph System Boundary
         Backend(Core Backend / Spring Boot)
@@ -41,10 +41,10 @@ graph TD
     AnalyticsUI -- HTTP REST --> Analytics
 
     Backend -- HTTP REST --> Recommender
-    Backend -. Metrics - planned .-> Monitoring
+    Backend -- Metrics --> Monitoring
 ```
 
-Solid arrows represent implemented connections; dashed arrows represent designed-but-not-yet-implemented connections.
+Solid arrows represent implemented connections.
 
 ---
 ## Communication Between Subsystems
@@ -57,7 +57,7 @@ Whenever content ranking is required, the backend sends the necessary informatio
 
 The Analytics Subsystem does not sit in the request path. User behavior events are recorded during system operation, and the analytics API aggregates them on demand with read-only queries, so analytical workloads never increase request latency for end users.
 
-The Monitoring Subsystem operates outside the primary request-processing path and continuously collects operational metrics from the various services.
+The Monitoring Subsystem operates outside the primary request-processing path and continuously collects operational metrics from the various services. See [`monitoring/README.md`](../../../monitoring/README.md) for targets, alerts, and dashboard validation.
 
 ![Sequence Diagram](../assets/sequence_diagram.svg)
 
@@ -75,7 +75,7 @@ This separation of concerns improves maintainability and allows individual layer
 The Core Backend is responsible for user management, profiles, posts, comments, user interactions, follow relationships, feed generation, and communication with external subsystems. Its implementation is documented in detail in [5-Backend.md](./5-Backend.md).
 
 When a user creates a new post, the backend first validates the incoming request. If media files are attached, the files are written to the local filesystem (content-addressed by their SHA-256 hash) and only media metadata is stored in PostgreSQL.
-When generating a feed, the backend either serves a chronological feed (`GET /api/feed/chronological` with `PageableDefault(size=20, sort=createdAt,DESC)`) or a personalized feed (`GET /api/feed/recommended` with `@AuthenticationPrincipal` forwarding `page/size` to the Recommendation Service and hydrating via `findAllByIdsFiltered` preserving rank order, falling back to chronological on empty/timeout).
+When generating a feed, the backend serves a global chronological feed (`GET /api/feed/chronological`), a followed-user feed (`GET /api/feed/following`), or a personalized feed (`GET /api/feed/recommended`). All use deterministic pagination; the recommended path forwards `page/size` to the Recommendation Service, hydrates via `findAllByIdsFiltered` while preserving rank order, and falls back to chronology on failure. Feed-tab viewing time is recorded through `POST /api/feed/dwell`.
 
 ---
 
@@ -121,7 +121,7 @@ Separating analytics from the main application ensures that computationally inte
 ---
 ## Monitoring Subsystem
 
-Monitoring is not part of the primary request-processing workflow, but it plays a critical role in operating and maintaining the platform. It is **deployed via docker compose** — the backend exposes Actuator `health,metrics,prometheus` (public `/actuator/**`, tagged `application=sarv`, percentile histograms on), Prometheus scrapes the backend plus Postgres/Redis/recommendation jobs (`monitoring/prometheus.yml`), and Grafana ships provisioned dashboards (`monitoring/grafana/`).
+Monitoring is not part of the primary request-processing workflow, but it plays a critical role in operating and maintaining the platform. It is **deployed via Docker Compose** — the backend exposes Actuator `health,metrics,prometheus`, the analytics API exposes `/metrics`, Prometheus scrapes backend, analytics, PostgreSQL, Redis, and recommendation targets (`monitoring/prometheus.yml`), evaluates availability/error/latency alert rules (`monitoring/alert-rules.yml`), and Grafana ships provisioned dashboards (`monitoring/grafana/`).
 
 All major services expose operational metrics describing their runtime behavior. These metrics include request latency, resource utilization, error rates, service availability, and other technical indicators.
 
@@ -150,9 +150,10 @@ As a result, each category of data is stored in the environment most suitable fo
 | Core Backend (users, auth, posts, reactions, follows, media) | Implemented |
 | Frontend web client (auth, feed tabs, posts, reactions, profiles, search, media, themes) | Implemented in React — see [7-Frontend.md](./7-Frontend.md) |
 | Media storage on local filesystem | Implemented |
-| Event logging (`event_logs`) | Implemented — 13 event types incl. `REGISTER` and `QUOTE_POST`; `REQUEST_FEED` with `metadata {feed_type}`; post dwell via `POST /api/posts/{id}/dwell` (`VIEW_POST` with `metadata {duration_ms, source}`) grouped by tab-scoped `session_id` (V8 index) |
-| Feed generation (chronological / smart feed) | Implemented — `GET /api/feed/chronological` and `GET /api/feed/recommended` with `Page<PostResponse>` and graceful fallback |
+| Event logging (`event_logs`) | Implemented — 14 event types incl. `REGISTER`, `QUOTE_POST`, and `FEED_DWELL`; `REQUEST_FEED` with `metadata {feed_type}`; post dwell via `POST /api/posts/{id}/dwell`; feed-session dwell via `POST /api/feed/dwell`; grouped by tab-scoped `session_id` |
+| Feed generation (chronological / following / smart feed) | Implemented — `GET /api/feed/chronological`, `GET /api/feed/following`, and `GET /api/feed/recommended` with `Page<PostResponse>` and graceful fallback |
 | Backend ↔ Recommendation integration | Implemented — `RestClient` (`recommendation.base-url` / `RECOMMENDATION_URL`, 1500 ms timeout), `RecommendationClient` → `GET /feed?user_id=&page=&size=`, hydration via `findAllByIdsFiltered`, healthcheck on `GET /health` |
 | Analytics subsystem | Implemented — read-only FastAPI service and React dashboard: activity, event breakdown, TF-IDF post topics, engagement, peak hours, viewing time, most-active leaderboard, plus Redis-cached topic reports (see [8-Analytics.md](./8-Analytics.md)) |
-| Monitoring (Prometheus / Grafana) | Implemented — actuator `prometheus` endpoint scraped; dashboards provisioned |
-| Redis (caching / rate limiting) | Used by the analytics API for short-lived topic-report caching; core-backend caching and rate limiting remain unimplemented |
+| Monitoring (Prometheus / Grafana) | Implemented — backend and analytics metrics scraped, dashboards provisioned, alert rules loaded |
+| Write integrity | Implemented — account status checked on existing tokens, soft-deleted posts immutable, constrained reactions/counters, transactional registration, owner-scoped media |
+| Redis (caching / rate limiting) | Analytics topic caching, 15-second versioned feed-page caching, and fixed-window auth/upload rate limiting; Redis failures fail open |

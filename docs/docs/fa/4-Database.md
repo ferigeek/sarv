@@ -90,7 +90,7 @@
 فیلدهای اضافه‌شده (در مهاجرت V4):
 
 - session_id (UUID) — کنش‌های یک نشست کاربری را گروه‌بندی می‌کند؛ بی‌رابطه با احراز هویت JWT. از هدر درخواست `X-Session-Id` پر می‌شود (بازدیدها و گزارش‌های dwell)؛ مقدار آن برای هر زبانه مرورگر توسط فرانت‌اند تولید می‌شود
-- metadata (JSONB) — اطلاعات اضافی خاص هر رویداد که ستون جداگانه نمی‌خواهد. قرارداد هر نوع رویداد: `REQUEST_FEED` ← `{feed_type}` و ردیف‌های dwell از نوع `VIEW_POST` ← `{duration_ms, source: DETAIL|FEED}` (ردیف‌های خام `VIEW_POST` بازدید هستند و متادیتا ندارند)
+- metadata (JSONB) — اطلاعات اضافی خاص هر رویداد که ستون جداگانه نمی‌خواهد. قرارداد هر نوع رویداد: `REQUEST_FEED` ← `{feed_type: chronological|following|recommended}`، ردیف‌های dwell از نوع `VIEW_POST` ← `{duration_ms, source: DETAIL|FEED}` و `FEED_DWELL` ← `{feed_type, duration_ms}`
 
 ---
 ## Enum ها
