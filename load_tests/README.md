@@ -31,6 +31,18 @@ Install deps (once):
 uv sync
 ```
 
+The default auth/upload rate limits are intentionally low and apply per client
+IP. For an isolated load-test environment, disable them or raise the limits in
+the Compose environment before starting the backend:
+
+```dotenv
+RATE_LIMIT_ENABLED=false
+```
+
+Alternatively set `RATE_LIMIT_LOGIN_PER_MINUTE` and
+`RATE_LIMIT_REGISTER_PER_MINUTE` high enough for the requested user count. Do not
+disable rate limiting on a production deployment.
+
 ## Seed, then run (Web UI)
 
 ```bash
@@ -68,7 +80,8 @@ self-registers one ephemeral `lt-auto-*` user so smoke runs still work.
 
 ~90% reads / ~10% writes:
 
-* 30 chronological feed, 20 recommended feed (fans out to recommendation)
+* 25 chronological feed, 15 following feed, 20 recommended feed
+  (fans out to recommendation)
 * 15 post detail + comments, 10 search, 10 profile + user posts
 * 5 create post/comment/repost, 3 reaction, 2 follow
 

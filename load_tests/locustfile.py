@@ -167,7 +167,7 @@ class SarvUser(HttpUser):
             resp.success()
             _remember_ids(data.extract_page_ids(body), data.extract_page_user_ids(body))
 
-    @task(30)
+    @task(25)
     def chronological_feed(self):
         page = self.rng.randint(0, 3)
         with self.client.get(
@@ -186,6 +186,28 @@ class SarvUser(HttpUser):
                 return
             resp.success()
             _remember_ids(data.extract_page_ids(body), data.extract_page_user_ids(body))
+
+    @task(15)
+    def following_feed(self):
+        page = self.rng.randint(0, 2)
+        with self.client.get(
+            "/api/feed/following",
+            params={"page": page, "size": config.DEFAULT_PAGE_SIZE},
+            name="/api/feed/following",
+            catch_response=True,
+        ) as resp:
+            if resp.status_code != 200:
+                resp.failure(f"following feed failed: {resp.status_code}")
+                return
+            try:
+                body = resp.json()
+            except ValueError:
+                resp.failure("following feed returned non-JSON body")
+                return
+            resp.success()
+            _remember_ids(
+                data.extract_page_ids(body), data.extract_page_user_ids(body)
+            )
 
     @task(20)
     def recommended_feed(self):
