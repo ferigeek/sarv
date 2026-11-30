@@ -124,17 +124,21 @@ docker compose up --build analytics_api analytics_ui
 The dashboard is served at `http://localhost:3002` and proxies `/api` and
 `/health` to the API, so both run same-origin in production.
 
-On a fresh Compose volume, PostgreSQL creates `sarv_analytics` through
-`docker/postgres/init/01-create-analytics-db.sql`. Existing volumes do not run
-init scripts; create it once manually:
+On a fresh Compose volume, PostgreSQL creates the database named by
+`ANALYTICS_DB_NAME` through `docker/postgres/init/01-create-analytics-db.sh`.
+Existing volumes do not run init scripts; create it once manually using the
+configured database name:
 
 ```bash
-docker compose exec postgres psql -U postgres -c 'CREATE DATABASE sarv_analytics;'
+docker compose exec postgres sh -c \
+  'psql -U "$POSTGRES_USER" -c "CREATE DATABASE $ANALYTICS_DB_NAME;"'
 ```
 
 ---
 
 ## Dashboard
+
+![Populated analytics dashboard](../assets/evaluation/analytics-dashboard.png)
 
 The analytics dashboard is a React single-page application in
 `intelligence/analytics/analytics-ui`, built with React 19, Ant Design 6,

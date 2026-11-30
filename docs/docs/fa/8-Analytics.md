@@ -127,7 +127,7 @@ docker compose up --build analytics_api analytics_ui
 مبدأ (same-origin) اجرا می‌شوند.
 
 روی volume تازه، PostgreSQL پایگاه داده `sarv_analytics` را با اسکریپت
-`docker/postgres/init/01-create-analytics-db.sql` می‌سازد. volumeهای موجود
+`docker/postgres/init/01-create-analytics-db.sh` با نام تعیین‌شده در `ANALYTICS_DB_NAME` می‌سازد. volumeهای موجود
 اسکریپت‌های init را اجرا نمی‌کنند؛ یک بار دستی بسازید:
 
 ```bash
@@ -137,6 +137,8 @@ docker compose exec postgres psql -U postgres -c 'CREATE DATABASE sarv_analytics
 ---
 
 ## داشبورد
+
+![داشبورد تحلیل‌های دارای داده](../assets/evaluation/analytics-dashboard.png)
 
 داشبورد تحلیل داده یک برنامه تک‌صفحه‌ای React در مسیر
 `intelligence/analytics/analytics-ui` است و با React 19، Ant Design 6،

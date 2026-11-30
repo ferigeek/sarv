@@ -60,7 +60,9 @@ Incoming HTTP requests are handled in the controller layer, where authentication
 
 ## API Reference
 
-All endpoints are prefixed with `/api`. Except where marked **public**, every endpoint requires an `Authorization: Bearer <token>` header and returns `404` / `401` when the JWT is missing or invalid. The primary consumer is the Frontend web client (see [7-Frontend.md](./7-Frontend.md)), which calls these endpoints same-origin via its `/api` proxy.
+An executable [Postman collection](../assets/postman/Sarv.postman_collection.json), including local variables and token capture, is included with the documentation. Runtime OpenAPI JSON is available from `/v3/api-docs`, with Swagger UI at `/swagger-ui.html`.
+
+All endpoints are prefixed with `/api`. Except where marked **public**, every endpoint requires an `Authorization: Bearer <token>` header. Missing or rejected JWTs are stopped by Spring Security with `403` and an empty body; invalid login credentials return `401`. The primary consumer is the Frontend web client (see [7-Frontend.md](./7-Frontend.md)), which calls these endpoints same-origin via its `/api` proxy.
 
 ### Authentication (`/api/auth`)
 
@@ -103,6 +105,7 @@ Self-following is prevented by a database check constraint.
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/api/posts/{postId}` | bearer | Returns a visible post and atomically increments `view_count`; logs `VIEW_POST` (accepts optional `X-Session-Id`, stored on the event row; malformed UUID is rejected with `400`) |
+| GET | `/api/posts/{postId}/preview` | bearer | Returns a visible post without incrementing views or recording an event; used for quoted/reposted previews |
 | POST | `/api/posts/{postId}/dwell` | bearer | Reports visible time on the post; `204 No Content`, never increments `view_count`; logs `VIEW_POST` with `metadata {duration_ms, source}` |
 | GET | `/api/posts/{postId}/author` | bearer | Returns the author's id, username, display name and avatar id (`UserSummaryResponse`); does not log `VIEW_PROFILE`, so feed card headers don't pollute profile-view analytics |
 | GET | `/api/posts/search?query=` | bearer | Searches post text (case-insensitive, partial match), paginated; blank `query` is rejected with `400`; default `size=10, sort=createdAt,DESC` |
@@ -141,7 +144,7 @@ A user can have at most one reaction per post (unique constraint on `post_id + u
 | GET | `/api/feed/recommended` | bearer | Personalized ranked feed — forwards `page/size` to `GET http://recommendation:8000/feed?user_id=&page=&size=` ( `RecommendationClient`, `RestClientConfig` timeout 1500 ms), `score desc` order, **ignores any `sort` param** (sanitized to unsorted `PageRequest`), graceful fallback to chronological on empty/timeout/5xx |
 | POST | `/api/feed/dwell` | bearer | Records total visible feed-session time (`durationMs` 1–1,800,000, `feedType`, optional session ID) as `FEED_DWELL`; `204 No Content` |
 
-All feed endpoints require `Authorization: Bearer <token>` and the two GET endpoints return `Page<PostResponse>` with identical shape:
+All feed endpoints require `Authorization: Bearer <token>`. The three GET endpoints return `Page<PostResponse>` with the same shape:
 
 ```json
 {
@@ -170,7 +173,7 @@ All feed endpoints require `Authorization: Bearer <token>` and the two GET endpo
 `GET /api/feed/chronological?page=0&size=20`, `GET /api/feed/following?page=0&size=20`, and `GET /api/feed/recommended?page=1&size=10` (`sort` is ignored on all three; ordering is always server-side). Empty feed returns `content: []` with `totalElements: 0`.
 
 **Business rules:**
-- Soft-delete filter — both `findChronologicalFeed` and `findAllByIdsFiltered` filter `deletedAt IS NULL`.
+- Soft-delete filter — `findChronologicalFeed`, `findFollowingFeed`, and `findAllByIdsFiltered` filter `deletedAt IS NULL`.
 - View counting — every post served from either feed endpoint gets one view via an atomic bulk increment (`incrementViewCounts`), and the returned `PostResponse` already reflects it; deleted/missing hydrated posts are excluded from the increment.
 - Rank-order preservation — recommended hydrates via `findAllByIdsFiltered` and reorders in-memory to preserve `score desc` order; invalid `post_id` strings are skipped, deleted/missing posts are dropped but `total` still reflects recommendation `total` (may cause pagination holes on last page).
 - Pagination — global and following feeds use their DB count; recommended `total` = recommendation `total` before filtering (fallback to `content.size()` if legacy).

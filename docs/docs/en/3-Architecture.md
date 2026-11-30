@@ -58,7 +58,7 @@ Whenever content ranking is required, the backend sends the necessary informatio
 
 The Analytics Subsystem is not part of feed generation. User behavior events are recorded during system operation, and the analytics API aggregates them on demand with read-only queries. Its one user-facing integration is the optional hot-topics rail: the Core Backend requests the fixed, Redis-cached report on behalf of an authenticated user. Because that request is independent of the feed and bounded by a short timeout, an Analytics failure degrades only the widget.
 
-The Monitoring Subsystem operates outside the primary request-processing path and continuously collects operational metrics from the various services. See [`monitoring/README.md`](../../../monitoring/README.md) for targets, alerts, and dashboard validation.
+The Monitoring Subsystem operates outside the primary request-processing path and continuously collects operational metrics from the various services. See [`monitoring/README.md`](https://github.com/ferigeek/sarv/blob/main/monitoring/README.md) for targets, alerts, and dashboard validation.
 
 ![Sequence Diagram](../assets/sequence_diagram.svg)
 

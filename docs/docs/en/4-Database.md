@@ -70,8 +70,9 @@ Includes:
 - owner reference
 
 Identical bytes share one stored file. Metadata deduplication is scoped to the
-owner, so different users uploading the same bytes receive separate media rows
-and cannot attach one another's media by guessing IDs.
+owner by a unique `(sha_256, owner_id)` constraint, so different users uploading
+the same bytes receive separate media rows and cannot attach one another's
+media by guessing IDs.
 
 ### Event Logs
 Stores user activity events for analytics and machine learning.
