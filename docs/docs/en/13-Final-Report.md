@@ -37,6 +37,24 @@ flowchart LR
     Grafana --> Prometheus
 ```
 
+## Stage completion
+
+| Project stage | Delivered evidence |
+|---|---|
+| 1. Requirements | [Requirements](2-Requirements.md) with use cases and flow diagrams |
+| 2. Database and API design | [Database](4-Database.md), [Backend API](5-Backend.md), current PlantUML ERD, verified Postman collection |
+| 3. Project setup | Runnable Compose stack, Dockerfiles, README, full-stack CI |
+| 4. User system | BCrypt registration/login, JWT authentication, protected API and browser flows |
+| 5. Social features | Posts/media, reactions, follows, validation, errors, and Postman workflow coverage |
+| 6. Chronological feed | Chronological and followed-user feeds with pagination, indexes, and caching |
+| 7. Behavior logging | Central event logging for authentication, feeds, posts, profiles, reactions, follows, and dwell |
+| 8. Intelligent feed | Personalized feed, MIND model, graceful fallback, and [Feed Comparison](9-Feed-Evaluation.md) |
+| 9. Behavior analytics | Analytics API/dashboard and [Behavior Analytics](10-Behavior-Analytics.md) |
+| 10. Content analysis | TF-IDF report and [Topic Analysis](11-Topic-Analysis.md) |
+| 11. Analytics dashboard | Responsive dashboard screenshot and source, plus provisioned Grafana dashboards |
+| 12. Load testing | Locust workload and [Load Test Results](12-Load-Test-Results.md) |
+| 13. Final delivery | This report, maintained README, bilingual GitHub Pages documentation, diagrams, and demo-ready stack |
+
 ## Requirements coverage
 
 - **Accounts and security:** registration, login, BCrypt password hashing, JWT authentication, account-state checks, profile management, validation, and rate limiting.

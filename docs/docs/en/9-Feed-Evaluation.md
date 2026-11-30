@@ -15,7 +15,7 @@ This evaluation compares the chronological and personalized feeds required by th
 
 The script records successful responses, latency, a possible-fallback indicator, and mean historical interaction counters for the posts shown. Its raw CSV and JSON output are stored under `load_tests/results/`.
 
-The dataset contained 50 seeded load-test users, 500 seeded posts, 250 seeded follow relationships, and data produced by the live end-to-end tests. The analytics snapshot in the same run covered 63 active users and 569 posts containing text.
+The dataset contained 50 seeded load-test users, 500 seeded posts, 250 seeded follow relationships, and data produced by the live end-to-end tests. The analytics snapshot from the same evaluation session covered 64 active users and 569 posts containing text.
 
 ## Observed latency
 
