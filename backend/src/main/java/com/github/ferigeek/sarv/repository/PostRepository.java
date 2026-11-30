@@ -3,13 +3,16 @@ package com.github.ferigeek.sarv.repository;
 import com.github.ferigeek.sarv.entity.Post;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface PostRepository extends JpaRepository<Post, Long> {
 
@@ -17,9 +20,35 @@ public interface PostRepository extends JpaRepository<Post, Long> {
         SELECT post
         FROM Post post
         WHERE post.deletedAt IS NULL
-        ORDER BY post.createdAt DESC
+        ORDER BY post.createdAt DESC, post.id DESC
     """)
     Page<Post> findChronologicalFeed(Pageable pageable);
+
+    @Query("""
+        SELECT post
+        FROM Post post
+        WHERE post.user.id IN (
+            SELECT follow.followed.id
+            FROM Follow follow
+            WHERE follow.follower.id = :userId
+        )
+          AND post.deletedAt IS NULL
+        ORDER BY post.createdAt DESC, post.id DESC
+    """)
+    Page<Post> findFollowingFeed(@Param("userId") Long userId, Pageable pageable);
+
+    Optional<Post> findByIdAndDeletedAtIsNull(Long id);
+
+    boolean existsByIdAndDeletedAtIsNull(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT post
+        FROM Post post
+        WHERE post.id = :postId
+          AND post.deletedAt IS NULL
+    """)
+    Optional<Post> findVisibleByIdForUpdate(@Param("postId") Long postId);
 
     @Query("""
         SELECT post
@@ -52,6 +81,14 @@ public interface PostRepository extends JpaRepository<Post, Long> {
         WHERE post.id = :postId
     """)
     void incrementCommentCount(@Param("postId") Long postId);
+
+    @Modifying
+    @Query("""
+        UPDATE Post post
+        SET post.commentCount = GREATEST(COALESCE(post.commentCount, 0) - 1, 0)
+        WHERE post.id = :postId
+    """)
+    void decrementCommentCount(@Param("postId") Long postId);
 
     @Modifying
     @Query("""

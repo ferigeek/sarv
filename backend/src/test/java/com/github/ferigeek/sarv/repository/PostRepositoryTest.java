@@ -1,5 +1,6 @@
 package com.github.ferigeek.sarv.repository;
 
+import com.github.ferigeek.sarv.entity.Follow;
 import com.github.ferigeek.sarv.entity.Post;
 import com.github.ferigeek.sarv.entity.Reaction;
 import com.github.ferigeek.sarv.entity.User;
@@ -27,7 +28,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@DisplayName("PostRepository#findPostsByUserId")
+@org.springframework.test.annotation.DirtiesContext(
+        classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
+@DisplayName("PostRepository")
 class PostRepositoryTest extends PostgresContainerBase {
 
     @Autowired
@@ -40,6 +43,9 @@ class PostRepositoryTest extends PostgresContainerBase {
     private ReactionRepository reactionRepository;
 
     @Autowired
+    private FollowRepository followRepository;
+
+    @Autowired
     private TestEntityManager entityManager;
 
     private User owner;
@@ -48,6 +54,7 @@ class PostRepositoryTest extends PostgresContainerBase {
     @BeforeEach
     void setUp() {
         reactionRepository.deleteAll();
+        followRepository.deleteAll();
         postRepository.deleteAll();
         userRepository.deleteAll();
 
@@ -162,6 +169,97 @@ class PostRepositoryTest extends PostgresContainerBase {
 
             assertThat(page.getTotalElements()).isZero();
             assertThat(page.getContent()).isEmpty();
+        }
+    }
+
+    private void follow(User follower, User followed) {
+        Follow follow = new Follow();
+        follow.setFollower(follower);
+        follow.setFollowed(followed);
+        follow.setCreatedAt(OffsetDateTime.now());
+        followRepository.saveAndFlush(follow);
+    }
+
+    @Nested
+    @DisplayName("following feed")
+    class FollowingFeed {
+
+        @Test
+        @DisplayName("should return only posts from followed authors")
+        void shouldReturnOnlyFollowedAuthors() {
+            User followed = newUser("followed", "followed@example.com");
+            follow(owner, followed);
+            newPost(owner, "own-post", OffsetDateTime.now());
+            newPost(followed, "followed-post", OffsetDateTime.now().minusMinutes(1));
+            newPost(other, "unfollowed-post", OffsetDateTime.now().minusMinutes(2));
+
+            Page<Post> page = postRepository.findFollowingFeed(
+                    owner.getId(), PageRequest.of(0, 20));
+
+            assertThat(page.getContent())
+                    .extracting(Post::getContent)
+                    .containsExactly("followed-post");
+            assertThat(page.getTotalElements()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("should distinguish the direction of a follow relationship")
+        void shouldFindFollowRelationship() {
+            follow(owner, other);
+
+            assertThat(followRepository.findByFollowerAndFollowed(owner, other))
+                    .isPresent();
+            assertThat(followRepository.findByFollowerAndFollowed(other, owner))
+                    .isEmpty();
+        }
+
+        @Test
+        @DisplayName("should return an empty feed when the user follows nobody")
+        void shouldReturnEmptyWithoutFollows() {
+            newPost(other, "other-post", OffsetDateTime.now());
+
+            Page<Post> page = postRepository.findFollowingFeed(
+                    owner.getId(), PageRequest.of(0, 20));
+
+            assertThat(page.getContent()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("should exclude deleted posts and order ties by descending id")
+        void shouldExcludeDeletedAndOrderTies() {
+            User followed = newUser("followed", "followed@example.com");
+            follow(owner, followed);
+            OffsetDateTime sameTime = OffsetDateTime.now();
+            Post first = newPost(followed, "first", sameTime);
+            Post second = newPost(followed, "second", sameTime);
+            Post deleted = newPost(followed, "deleted", sameTime.plusMinutes(1));
+            deleted.setDeletedAt(OffsetDateTime.now());
+            postRepository.saveAndFlush(deleted);
+
+            Page<Post> page = postRepository.findFollowingFeed(
+                    owner.getId(), PageRequest.of(0, 20));
+
+            assertThat(page.getContent())
+                    .extracting(Post::getId)
+                    .containsExactly(second.getId(), first.getId());
+        }
+    }
+
+    @Nested
+    @DisplayName("visible post locking")
+    class VisiblePostLocking {
+
+        @Test
+        @DisplayName("should not expose soft-deleted posts to mutations or views")
+        void shouldRejectDeletedPost() {
+            Post deleted = newPost(owner, "deleted", OffsetDateTime.now());
+            deleted.setDeletedAt(OffsetDateTime.now());
+            postRepository.saveAndFlush(deleted);
+
+            assertThat(postRepository.findByIdAndDeletedAtIsNull(deleted.getId()))
+                    .isEmpty();
+            assertThat(postRepository.findVisibleByIdForUpdate(deleted.getId()))
+                    .isEmpty();
         }
     }
 

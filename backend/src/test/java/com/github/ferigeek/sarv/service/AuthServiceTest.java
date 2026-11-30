@@ -6,6 +6,7 @@ import com.github.ferigeek.sarv.dto.response.UserLoginResponse;
 import com.github.ferigeek.sarv.dto.response.UserRegisterResponse;
 import com.github.ferigeek.sarv.entity.User;
 import com.github.ferigeek.sarv.entity.type.Gender;
+import com.github.ferigeek.sarv.exception.EmailAlreadyExistsException;
 import com.github.ferigeek.sarv.exception.UsernameAlreadyExistsException;
 import com.github.ferigeek.sarv.repository.UserRepository;
 import com.github.ferigeek.sarv.security.JwtUtil;
@@ -191,6 +192,19 @@ class AuthServiceTest {
     @Nested
     @DisplayName("register")
     class Register {
+
+        @Test
+        @DisplayName("should reject an email that is already registered")
+        void shouldRejectDuplicateEmail() {
+            when(userRepository.existsByUsername("ferigeek")).thenReturn(false);
+            when(userRepository.existsByEmail("feri@example.com")).thenReturn(true);
+
+            assertThrows(EmailAlreadyExistsException.class,
+                    () -> authService.register(registerRequest));
+
+            verify(userRepository, never()).save(any());
+            verifyNoInteractions(passwordEncoder, jwtUtil, eventLogService);
+        }
 
         @Test
         @DisplayName("happy path: creates user, encodes password, saves and returns token")

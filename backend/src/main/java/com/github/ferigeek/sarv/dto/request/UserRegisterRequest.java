@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 public class UserRegisterRequest {
 
     @NotBlank
-    @Size(min = 2)
+    @Size(min = 2, max = 50)
     private String username;
 
     @NotBlank
@@ -28,10 +28,11 @@ public class UserRegisterRequest {
 
     @NotBlank
     @Email
+    @Size(max = 255)
     private String email;
 
     @NotBlank
-    @Size(min = 2)
+    @Size(min = 2, max = 50)
     private String displayName;
 
     @NotNull

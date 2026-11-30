@@ -94,7 +94,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should throw PostNotFoundException when post not found")
         void shouldThrowWhenPostNotFound() {
-            when(postRepository.findById(99L)).thenReturn(Optional.empty());
+            when(postRepository.findVisibleByIdForUpdate(99L)).thenReturn(Optional.empty());
 
             ReactionRequest request = req(Reaction.LIKE);
             assertThrows(PostNotFoundException.class, () -> reactionService.addReaction(99L, request, "alice"));
@@ -104,7 +104,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should throw UserNotFoundException when user not found")
         void shouldThrowWhenUserNotFound() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
             ReactionRequest request = req(Reaction.LIKE);
@@ -116,7 +116,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should create new LIKE and increment likeCount")
         void shouldCreateLike() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.empty());
             when(reactionRepository.save(any(Reaction.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -146,7 +146,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should log DISLIKE with dislike type")
         void shouldLogDislikeType() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.empty());
             when(reactionRepository.save(any(Reaction.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -160,7 +160,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should still return response when reaction logging fails")
         void shouldReturnWhenLoggingFails() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.empty());
             when(reactionRepository.save(any(Reaction.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -176,7 +176,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should create new DISLIKE and increment dislikeCount")
         void shouldCreateDislike() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.empty());
             when(reactionRepository.save(any(Reaction.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -195,7 +195,7 @@ class ReactionServiceTest {
         @DisplayName("should be idempotent when existing same LIKE")
         void shouldBeIdempotentLike() {
             Reaction existing = existingReaction(Reaction.LIKE);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.of(existing));
 
@@ -217,7 +217,7 @@ class ReactionServiceTest {
         @DisplayName("should be idempotent when existing same DISLIKE")
         void shouldBeIdempotentDislike() {
             Reaction existing = existingReaction(Reaction.DISLIKE);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.of(existing));
 
@@ -233,7 +233,7 @@ class ReactionServiceTest {
         @DisplayName("should change LIKE to DISLIKE and adjust counts")
         void shouldChangeLikeToDislike() {
             Reaction existing = existingReaction(Reaction.LIKE);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.of(existing));
             when(reactionRepository.save(any(Reaction.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -258,7 +258,7 @@ class ReactionServiceTest {
         @DisplayName("should change DISLIKE to LIKE and adjust counts")
         void shouldChangeDislikeToLike() {
             Reaction existing = existingReaction(Reaction.DISLIKE);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.of(existing));
             when(reactionRepository.save(any(Reaction.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -275,27 +275,17 @@ class ReactionServiceTest {
         }
 
         @Test
-        @DisplayName("should handle 0 reactionType as no count change (current behavior)")
-        void shouldHandleZeroTypeAsNoCountChange() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
-            when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
-            when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.empty());
-            when(reactionRepository.save(any(Reaction.class))).thenAnswer(inv -> inv.getArgument(0));
-            when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
-
-            ReactionRequest request = req((short) 0);
-            ReactionResponse res = reactionService.addReaction(100L, request, "alice");
-
-            // no increment for 0
-            assertThat(post.getLikeCount()).isEqualTo(5L);
-            assertThat(post.getDislikeCount()).isEqualTo(2L);
-            assertThat(res.getUserReaction()).isEqualTo((short) 0);
+        @DisplayName("should reject reaction type 0 without changing counters")
+        void shouldRejectZeroType() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> reactionService.addReaction(100L, req((short) 0), "alice"));
+            verifyNoInteractions(postRepository, reactionRepository);
         }
 
         @Test
         @DisplayName("should save reaction with correct createdAt")
         void shouldSaveCreatedAt() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.empty());
             when(reactionRepository.save(any(Reaction.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -319,7 +309,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should throw PostNotFoundException when post not found")
         void shouldThrowWhenPostNotFound() {
-            when(postRepository.findById(99L)).thenReturn(Optional.empty());
+            when(postRepository.findVisibleByIdForUpdate(99L)).thenReturn(Optional.empty());
 
             assertThrows(PostNotFoundException.class, () -> reactionService.removeReaction(99L, "alice"));
         }
@@ -327,7 +317,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should throw UserNotFoundException when user not found")
         void shouldThrowWhenUserNotFound() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
             assertThrows(UserNotFoundException.class, () -> reactionService.removeReaction(100L, "ghost"));
@@ -336,7 +326,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should do nothing when no existing reaction")
         void shouldDoNothingWhenNoExisting() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.empty());
 
@@ -352,7 +342,7 @@ class ReactionServiceTest {
         @DisplayName("should delete LIKE and decrement likeCount")
         void shouldDeleteLike() {
             Reaction existing = existingReaction(Reaction.LIKE);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.of(existing));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -369,7 +359,7 @@ class ReactionServiceTest {
         @DisplayName("should delete DISLIKE and decrement dislikeCount")
         void shouldDeleteDislike() {
             Reaction existing = existingReaction(Reaction.DISLIKE);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.of(existing));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -382,18 +372,18 @@ class ReactionServiceTest {
         }
 
         @Test
-        @DisplayName("should decrement even when count is zero (current behavior allows negative)")
-        void shouldAllowNegative() {
+        @DisplayName("should clamp a zero counter when removing a reaction")
+        void shouldNotProduceNegativeCounter() {
             post.setLikeCount(0L);
             Reaction existing = existingReaction(Reaction.LIKE);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.of(existing));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
 
             reactionService.removeReaction(100L, "alice");
 
-            assertThat(post.getLikeCount()).isEqualTo(-1L);
+            assertThat(post.getLikeCount()).isZero();
         }
     }
 
@@ -407,7 +397,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should throw PostNotFoundException when post not found")
         void shouldThrowWhenPostNotFound() {
-            when(postRepository.findById(99L)).thenReturn(Optional.empty());
+            when(postRepository.findByIdAndDeletedAtIsNull(99L)).thenReturn(Optional.empty());
 
             assertThrows(PostNotFoundException.class, () -> reactionService.getReactionCounts(99L, "alice"));
         }
@@ -415,7 +405,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should throw UserNotFoundException when user not found")
         void shouldThrowWhenUserNotFound() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
             assertThrows(UserNotFoundException.class, () -> reactionService.getReactionCounts(100L, "ghost"));
@@ -424,7 +414,7 @@ class ReactionServiceTest {
         @Test
         @DisplayName("should return counts and 0 when no user reaction")
         void shouldReturnZeroWhenNoReaction() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.empty());
 
@@ -439,7 +429,7 @@ class ReactionServiceTest {
         @DisplayName("should return LIKE when user reacted with LIKE")
         void shouldReturnLike() {
             Reaction existing = existingReaction(Reaction.LIKE);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.of(existing));
 
@@ -454,7 +444,7 @@ class ReactionServiceTest {
         @DisplayName("should return DISLIKE when user reacted with DISLIKE")
         void shouldReturnDislike() {
             Reaction existing = existingReaction(Reaction.DISLIKE);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.of(existing));
 
@@ -469,7 +459,7 @@ class ReactionServiceTest {
             post.setLikeCount(10L);
             post.setDislikeCount(0L);
             Reaction existing = existingReaction(Reaction.DISLIKE);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
             when(reactionRepository.findByPostAndUser(post, alice)).thenReturn(Optional.of(existing));
 

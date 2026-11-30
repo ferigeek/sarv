@@ -40,7 +40,8 @@ public class ReactionService {
 
     @Transactional
     public ReactionResponse addReaction(Long postId, ReactionRequest reactionRequest, String username) {
-        Post post = postRepository.findById(postId)
+        validateReactionType(reactionRequest.getReactionType());
+        Post post = postRepository.findVisibleByIdForUpdate(postId)
                 .orElseThrow(() -> new PostNotFoundException(postId));
 
         User user = userRepository.findByUsername(username)
@@ -59,6 +60,7 @@ public class ReactionService {
                 existing.setReactionType(reactionRequest.getReactionType());
                 reactionRepository.save(existing);
                 adjustCount(post, oldType, reactionRequest.getReactionType());
+                postRepository.save(post);
                 log.info("User ID={} changed reaction from {} to {} on post ID={}", user.getId(), oldType, reactionRequest.getReactionType(), postId);
                 logReactionSafely(username, post, reactionRequest.getReactionType());
                 return new ReactionResponse(
@@ -76,6 +78,7 @@ public class ReactionService {
         reaction.setCreatedAt(OffsetDateTime.now());
         reactionRepository.save(reaction);
         incrementCount(post, reactionRequest.getReactionType());
+        postRepository.save(post);
 
         log.info("User ID={} reacted type={} to post ID={}", user.getId(), reaction.getReactionType(), postId);
         logReactionSafely(username, post, reactionRequest.getReactionType());
@@ -85,7 +88,7 @@ public class ReactionService {
 
     @Transactional
     public void removeReaction(Long postId, String username) {
-        Post post = postRepository.findById(postId)
+        Post post = postRepository.findVisibleByIdForUpdate(postId)
                 .orElseThrow(() -> new PostNotFoundException(postId));
 
         User user = userRepository.findByUsername(username)
@@ -97,6 +100,7 @@ public class ReactionService {
         if (existing != null) {
             reactionRepository.delete(existing);
             decrementCount(post, existing.getReactionType());
+            postRepository.save(post);
             log.info("User ID={} removed reaction from post ID={}", user.getId(), postId);
         } else {
             log.debug("User ID={} had no reaction to remove from post ID={}", user.getId(), postId);
@@ -104,7 +108,7 @@ public class ReactionService {
     }
 
     public ReactionResponse getReactionCounts(Long postId, String username) {
-        Post post = postRepository.findById(postId)
+        Post post = postRepository.findByIdAndDeletedAtIsNull(postId)
                 .orElseThrow(() -> new PostNotFoundException(postId));
 
         User user = userRepository.findByUsername(username)
@@ -124,33 +128,29 @@ public class ReactionService {
     private void incrementCount(Post post, short reactionType) {
         if (reactionType == Reaction.LIKE) {
             post.setLikeCount((post.getLikeCount() == null ? 0L : post.getLikeCount()) + 1);
-        } else if (reactionType == Reaction.DISLIKE) {
+        } else {
             post.setDislikeCount((post.getDislikeCount() == null ? 0L : post.getDislikeCount()) + 1);
         }
-        postRepository.save(post);
     }
 
     private void decrementCount(Post post, short reactionType) {
         if (reactionType == Reaction.LIKE) {
-            post.setLikeCount((post.getLikeCount() == null ? 0L : post.getLikeCount()) - 1);
-        } else if (reactionType == Reaction.DISLIKE) {
-            post.setDislikeCount((post.getDislikeCount() == null ? 0L : post.getDislikeCount()) - 1);
+            post.setLikeCount(Math.max((post.getLikeCount() == null ? 0L : post.getLikeCount()) - 1, 0L));
+        } else {
+            post.setDislikeCount(Math.max((post.getDislikeCount() == null ? 0L : post.getDislikeCount()) - 1, 0L));
         }
-        postRepository.save(post);
     }
 
     private void adjustCount(Post post, short oldType, short newType) {
-        if (oldType == Reaction.LIKE) {
-            post.setLikeCount((post.getLikeCount() == null ? 0L : post.getLikeCount()) - 1);
-        } else if (oldType == Reaction.DISLIKE) {
-            post.setDislikeCount((post.getDislikeCount() == null ? 0L : post.getDislikeCount()) - 1);
+        decrementCount(post, oldType);
+        incrementCount(post, newType);
+    }
+
+    private void validateReactionType(Short reactionType) {
+        if (reactionType == null
+                || (reactionType != Reaction.LIKE && reactionType != Reaction.DISLIKE)) {
+            throw new IllegalArgumentException("reactionType must be 1 (like) or -1 (dislike)");
         }
-        if (newType == Reaction.LIKE) {
-            post.setLikeCount((post.getLikeCount() == null ? 0L : post.getLikeCount()) + 1);
-        } else if (newType == Reaction.DISLIKE) {
-            post.setDislikeCount((post.getDislikeCount() == null ? 0L : post.getDislikeCount()) + 1);
-        }
-        postRepository.save(post);
     }
 
     private void logReactionSafely(String username, Post post, short reactionType) {

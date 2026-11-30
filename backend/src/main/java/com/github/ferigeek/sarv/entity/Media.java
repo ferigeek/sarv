@@ -33,7 +33,7 @@ public class Media {
     @Column(name = "deleted_at")
     private OffsetDateTime deletedAt;
 
-    @Column(name = "sha_256", nullable = false, length = 64, unique = true)
+    @Column(name = "sha_256", nullable = false, length = 64)
     private String sha256;
 
     @ManyToOne(fetch = FetchType.LAZY)

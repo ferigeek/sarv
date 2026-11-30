@@ -883,15 +883,15 @@ class PostControllerTest {
         }
 
         @Test
-        @DisplayName("should return 400 when content too short (<2)")
-        void shouldReturn400WhenContentTooShort() throws Exception {
+        @DisplayName("should accept a single character, matching post creation rules")
+        void shouldAcceptSingleCharacterContent() throws Exception {
             PostUpdateRequest req = new PostUpdateRequest("a", 1L);
 
             mockMvc.perform(put("/api/posts/1")
                             .with(user(testUser("alice")))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(json(req)))
-                    .andExpect(status().isBadRequest());
+                    .andExpect(status().isOk());
         }
 
         @Test

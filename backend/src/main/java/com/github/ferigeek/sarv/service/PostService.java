@@ -33,21 +33,29 @@ public class PostService {
     private final UserRepository userRepository;
     private final MediaRepository mediaRepository;
     private final EventLogService eventLogService;
+    private final FeedCacheService feedCacheService;
 
     @Autowired
-    public PostService(PostRepository postRepository, UserRepository userRepository, MediaRepository mediaRepository, EventLogService eventLogService) {
+    public PostService(
+            PostRepository postRepository,
+            UserRepository userRepository,
+            MediaRepository mediaRepository,
+            EventLogService eventLogService,
+            FeedCacheService feedCacheService) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.mediaRepository = mediaRepository;
         this.eventLogService = eventLogService;
+        this.feedCacheService = feedCacheService;
     }
 
     public PostResponse getPost(Long postId, String username) {
         return getPost(postId, username, null);
     }
 
+    @Transactional
     public PostResponse getPost(Long postId, String username, UUID sessionId) {
-        Post post = postRepository.findById(postId)
+        Post post = postRepository.findVisibleByIdForUpdate(postId)
                 .orElseThrow(() -> new PostNotFoundException(postId));
         post.setViewCount((post.getViewCount() == null ? 0L : post.getViewCount()) + 1);
         postRepository.save(post);
@@ -56,7 +64,7 @@ public class PostService {
     }
 
     public void reportPostDwell(Long postId, String username, long durationMs, UUID sessionId, DwellSource source) {
-        Post post = postRepository.findById(postId)
+        Post post = postRepository.findByIdAndDeletedAtIsNull(postId)
                 .orElseThrow(() -> new PostNotFoundException(postId));
         logPostDwellSafely(username, post, durationMs, sessionId, source);
     }
@@ -166,19 +174,17 @@ public class PostService {
         }
 
         if (postRequest.getMediaId() != null) {
-            Media media = mediaRepository.findById(postRequest.getMediaId())
-                    .orElseThrow(() -> new MediaNotFoundException(postRequest.getMediaId()));
-            post.setMedia(media);
+            post.setMedia(resolveOwnedMedia(postRequest.getMediaId(), user));
         }
 
         if (postRequest.getParentId() != null) {
-            Post parentPost = postRepository.findById(postRequest.getParentId())
+            Post parentPost = postRepository.findVisibleByIdForUpdate(postRequest.getParentId())
                     .orElseThrow(() -> new PostNotFoundException(postRequest.getParentId()));
             post.setParent(parentPost);
         }
 
         if (postRequest.getRepostOfId() != null) {
-            Post repostOfPost = postRepository.findById(postRequest.getRepostOfId())
+            Post repostOfPost = postRepository.findVisibleByIdForUpdate(postRequest.getRepostOfId())
                     .orElseThrow(() -> new PostNotFoundException(postRequest.getRepostOfId()));
             post.setRepostOf(repostOfPost);
         }
@@ -188,14 +194,16 @@ public class PostService {
         }
 
         Post saved = postRepository.save(post);
+        AfterCommit.run(feedCacheService::invalidate);
         logPostCreationSafely(username, saved, postCategory);
         PostResponse response = new PostResponse(saved);
         log.info("Post created ID={} by username={}", response.getId(), username);
         return response;
     }
 
+    @Transactional
     public void deletePost(Long postId, String username) {
-        Post post = postRepository.findById(postId)
+        Post post = postRepository.findVisibleByIdForUpdate(postId)
                 .orElseThrow(() -> new PostNotFoundException(postId));
 
         User user = userRepository.findByUsername(username)
@@ -209,14 +217,19 @@ public class PostService {
             );
         }
         post.setDeletedAt(OffsetDateTime.now());
-        post.setUser(null);
         postRepository.save(post);
+
+        if (post.getParent() != null) {
+            postRepository.decrementCommentCount(post.getParent().getId());
+        }
+        AfterCommit.run(feedCacheService::invalidate);
 
         log.info("Post ID={} deleted", postId);
     }
 
+    @Transactional
     public PostResponse updatePost(Long postId, PostUpdateRequest postUpdateRequest, String username) {
-        Post post = postRepository.findById(postId)
+        Post post = postRepository.findVisibleByIdForUpdate(postId)
                 .orElseThrow(() -> new PostNotFoundException(postId));
 
         User user = userRepository.findByUsername(username)
@@ -228,6 +241,10 @@ public class PostService {
             throw new UnAuthorizedUpdateException(
                     "User with ID: %d is not the owner of post with ID: %d".formatted(user.getId(), post.getId())
             );
+        }
+
+        if (post.getPostCategory() == PostCategory.REPOST) {
+            throw new PostNotValidException("Reposts cannot be edited");
         }
 
         if ((postUpdateRequest.getContent() == null || postUpdateRequest.getContent().isBlank())
@@ -246,11 +263,11 @@ public class PostService {
         if (postUpdateRequest.getMediaId() == null) {
             post.setMedia(null);
         } else {
-            Media media = mediaRepository.findById(postUpdateRequest.getMediaId())
-                    .orElseThrow(() -> new MediaNotFoundException(postUpdateRequest.getMediaId()));
-            post.setMedia(media);
+            post.setMedia(resolveOwnedMedia(postUpdateRequest.getMediaId(), user));
         }
 
+        post.setUpdatedAt(OffsetDateTime.now());
+        AfterCommit.run(feedCacheService::invalidate);
         log.info("Post ID={} updated", postId);
 
         return new PostResponse(postRepository.save(post));
@@ -275,11 +292,20 @@ public class PostService {
     }
 
     public Page<PostResponse> getPostComments(Long postId, Pageable pageable) {
-        if (!postRepository.existsById(postId)) {
+        if (!postRepository.existsByIdAndDeletedAtIsNull(postId)) {
             throw new PostNotFoundException(postId);
         }
         return postRepository.findCommentsByParentId(postId, pageable)
                 .map(PostResponse::new);
+    }
+
+    private Media resolveOwnedMedia(Long mediaId, User user) {
+        Media media = mediaRepository.findById(mediaId)
+                .orElseThrow(() -> new MediaNotFoundException(mediaId));
+        if (media.getOwner() != null && !media.getOwner().getId().equals(user.getId())) {
+            throw new MediaNotFoundException(mediaId);
+        }
+        return media;
     }
 
     private void logPostViewSafely(String username, Post post, UUID sessionId) {
@@ -309,14 +335,15 @@ public class PostService {
             return;
         }
         try {
-            eventLogService.logPostCreation(username, post, postCategory);
+            AfterCommit.run(() ->
+                    eventLogService.logPostCreation(username, post, postCategory));
         } catch (Exception e) {
             log.warn("Failed to log post creation event username={}", username, e);
         }
     }
 
     public UserSummaryResponse getPostAuthor(Long postId) {
-        Post post = postRepository.findById(postId)
+        Post post = postRepository.findByIdAndDeletedAtIsNull(postId)
                 .orElseThrow(() -> new PostNotFoundException(postId));
         User user = post.getUser();
         if (user == null) {

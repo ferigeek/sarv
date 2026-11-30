@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class PostUpdateRequest {
 
-    @Size(min = 2, max = 280)
+    @Size(max = 280)
     private String content;
 
     @Positive
