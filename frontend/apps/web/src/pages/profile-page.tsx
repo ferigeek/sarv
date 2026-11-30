@@ -7,7 +7,7 @@ import {
   PencilEdit01Icon,
 } from "@hugeicons/core-free-icons"
 
-import { follow, getFollowing, unfollow } from "@/api/follows"
+import { follow, getFollowStatus, unfollow } from "@/api/follows"
 import { uploadMedia } from "@/api/media"
 import {
   getMe,
@@ -144,22 +144,20 @@ export function ProfilePage() {
         setLocation(loadedProfile.location ?? "")
         setGender(loadedProfile.gender)
 
-        const [loadedStats, followedPage] = await Promise.allSettled([
+        const [loadedStats, followStatus] = await Promise.allSettled([
           getUserStats(profileId),
           !isOwn && currentUser
-            ? getFollowing(currentUser.id, { page: 0, size: 100 })
+            ? getFollowStatus(profileId)
             : Promise.resolve(null),
         ])
         if (requestSequence.current !== sequence) return
         if (loadedStats.status === "fulfilled") setStats(loadedStats.value)
         if (
-          followedPage.status === "fulfilled" &&
-          followedPage.value &&
+          followStatus.status === "fulfilled" &&
+          followStatus.value &&
           !isOwn
         ) {
-          setFollowing(
-            followedPage.value.content.some((person) => person.id === profileId)
-          )
+          setFollowing(followStatus.value.following)
         }
 
         await loadPosts(profileId, 0, false)

@@ -10,11 +10,15 @@ import type { Page, PostResponse } from "@/types/api"
 const apiMocks = vi.hoisted(() => ({
   recommended: vi.fn(),
   chronological: vi.fn(),
+  following: vi.fn(),
+  reportDwell: vi.fn(),
 }))
 
 vi.mock("@/api/feed", () => ({
   getRecommendedFeed: apiMocks.recommended,
   getChronologicalFeed: apiMocks.chronological,
+  getFollowingFeed: apiMocks.following,
+  reportFeedDwell: apiMocks.reportDwell,
 }))
 
 vi.mock("@/auth/auth-context", () => ({
@@ -89,6 +93,8 @@ describe("feed page", () => {
   beforeEach(() => {
     apiMocks.recommended.mockReset()
     apiMocks.chronological.mockReset()
+    apiMocks.following.mockReset()
+    apiMocks.reportDwell.mockReset()
   })
 
   it("falls back to chronological posts when recommendations fail", async () => {
@@ -126,6 +132,20 @@ describe("feed page", () => {
       expect(screen.getByText("Newest post")).toBeInTheDocument()
     })
     expect(apiMocks.chronological).toHaveBeenCalled()
+  })
+
+  it("loads followed users' posts when the following tab is selected", async () => {
+    const user = userEvent.setup()
+    apiMocks.recommended.mockResolvedValue(page([post(1, "For you post")]))
+    apiMocks.following.mockResolvedValue(page([post(3, "Followed post")]))
+
+    renderFeed()
+    await screen.findByText("For you post")
+
+    await user.click(screen.getByRole("tab", { name: "Following" }))
+
+    expect(await screen.findByText("Followed post")).toBeInTheDocument()
+    expect(apiMocks.following).toHaveBeenCalledWith({ page: 0, size: 20 })
   })
 
   it("shows a retryable error when no feed is available", async () => {

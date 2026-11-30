@@ -3,7 +3,13 @@ import { useNavigate, useParams } from "react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ArrowLeft01Icon } from "@hugeicons/core-free-icons"
 
-import { follow, getFollowers, getFollowing, unfollow } from "@/api/follows"
+import {
+  follow,
+  getFollowers,
+  getFollowing,
+  getFollowStatus,
+  unfollow,
+} from "@/api/follows"
 import { useAuth } from "@/auth/auth-context"
 import {
   EmptyState,
@@ -37,15 +43,31 @@ export function FollowListPage({ kind }: FollowListPageProps) {
   const [actionError, setActionError] = React.useState("")
   const sequence = React.useRef(0)
 
-  const loadFollowingState = React.useCallback(async () => {
-    if (!currentUser) return
-    try {
-      const result = await getFollowing(currentUser.id, { page: 0, size: 100 })
-      setFollowingIds(new Set(result.content.map((person) => person.id)))
-    } catch {
-      setFollowingIds(new Set())
-    }
-  }, [currentUser])
+  const loadFollowingState = React.useCallback(
+    async (people: UserSummaryResponse[]) => {
+      if (!currentUser) {
+        setFollowingIds(new Set())
+        return
+      }
+      const candidates = people.filter(
+        (person) => person.id !== currentUser.id
+      )
+      const statuses = await Promise.allSettled(
+        candidates.map((person) => getFollowStatus(person.id))
+      )
+      setFollowingIds(
+        new Set(
+          candidates.flatMap((person, index) => {
+            const status = statuses[index]
+            return status?.status === "fulfilled" && status.value.following
+              ? [person.id]
+              : []
+          })
+        )
+      )
+    },
+    [currentUser]
+  )
 
   React.useEffect(() => {
     if (!targetId) {
@@ -62,10 +84,12 @@ export function FollowListPage({ kind }: FollowListPageProps) {
         ? getFollowers(targetId, { page: 0, size: 20 })
         : getFollowing(targetId, { page: 0, size: 20 })
 
-    Promise.all([request, loadFollowingState()])
-      .then(([result]) => {
+    request
+      .then(async (result) => {
         if (sequence.current !== requestId) return
         setUsers(result.content)
+        await loadFollowingState(result.content)
+        if (sequence.current !== requestId) return
         setPage(result.page.number)
         setHasMore(
           result.content.length > 0 &&
@@ -94,6 +118,8 @@ export function FollowListPage({ kind }: FollowListPageProps) {
           : await getFollowing(targetId, { page: page + 1, size: 20 })
       if (sequence.current !== requestId) return
       setUsers((current) => [...current, ...result.content])
+      await loadFollowingState(result.content)
+      if (sequence.current !== requestId) return
       setPage(result.page.number)
       setHasMore(
         result.content.length > 0 &&

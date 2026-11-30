@@ -22,3 +22,9 @@ export function follow(userId: number): Promise<void> {
 export function unfollow(userId: number): Promise<void> {
   return apiRequest(`/users/${userId}/followers`, { method: "DELETE" })
 }
+
+export function getFollowStatus(
+  userId: number
+): Promise<{ following: boolean }> {
+  return apiRequest(`/users/${userId}/followers/status`)
+}

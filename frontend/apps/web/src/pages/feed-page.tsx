@@ -3,21 +3,44 @@ import { useOutletContext } from "react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { SentIcon } from "@hugeicons/core-free-icons"
 
-import { getChronologicalFeed, getRecommendedFeed } from "@/api/feed"
+import {
+  getChronologicalFeed,
+  getFollowingFeed,
+  getRecommendedFeed,
+} from "@/api/feed"
 import { ApiError } from "@/api/client"
 import type { ShellOutletContext } from "@/app/layout-context"
 import { EmptyState, ErrorState, PostSkeletons } from "@/components/feedback"
 import { PostCard } from "@/components/post-card"
 import { UserAvatar } from "@/components/user-avatar"
 import { useAuth } from "@/auth/auth-context"
+import { useFeedDwell } from "@/hooks/use-feed-dwell"
 import { errorMessage } from "@/lib/format"
 import type { Page, PostResponse } from "@/types/api"
 import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
 
-type FeedTab = "forYou" | "latest"
+type FeedTab = "forYou" | "following" | "latest"
 
 const PAGE_SIZE = 20
+
+const FEED_DWELL_TYPE = {
+  forYou: "recommended",
+  following: "following",
+  latest: "chronological",
+} as const
+
+const EMPTY_FEED_COPY = {
+  forYou: "Your feed is quiet",
+  following: "No posts from people you follow",
+  latest: "Your feed is quiet",
+}
+
+const EMPTY_FEED_DESCRIPTION = {
+  forYou: "Follow people or publish the first post to get the conversation started.",
+  following: "Follow people to see their latest posts here.",
+  latest: "Publish the first post to get the conversation started.",
+}
 
 function mergeUnique(current: PostResponse[], incoming: PostResponse[]) {
   const seen = new Set(current.map((post) => post.id))
@@ -38,6 +61,8 @@ export function FeedPage() {
   const requestSequence = React.useRef(0)
   const sentinelRef = React.useRef<HTMLDivElement>(null)
 
+  useFeedDwell(FEED_DWELL_TYPE[tab])
+
   const loadPage = React.useCallback(
     async (pageNumber: number, append: boolean) => {
       if (append && (loading || loadingMore)) return
@@ -50,6 +75,11 @@ export function FeedPage() {
         let result: Page<PostResponse>
         if (tab === "latest") {
           result = await getChronologicalFeed({
+            page: pageNumber,
+            size: PAGE_SIZE,
+          })
+        } else if (tab === "following") {
+          result = await getFollowingFeed({
             page: pageNumber,
             size: PAGE_SIZE,
           })
@@ -131,10 +161,11 @@ export function FeedPage() {
         <div className="hidden h-14 items-center px-4 md:flex">
           <h1 className="text-xl font-bold tracking-tight">Home</h1>
         </div>
-        <div className="grid grid-cols-2" role="tablist" aria-label="Feed">
+        <div className="grid grid-cols-3" role="tablist" aria-label="Feed">
           {(
             [
               ["forYou", "For you"],
+              ["following", "Following"],
               ["latest", "Latest"],
             ] as const
           ).map(([value, label]) => (
@@ -185,8 +216,8 @@ export function FeedPage() {
         <ErrorState message={error} onRetry={retry} />
       ) : posts.length === 0 ? (
         <EmptyState
-          title="Your feed is quiet"
-          description="Follow people or publish the first post to get the conversation started."
+          title={EMPTY_FEED_COPY[tab]}
+          description={EMPTY_FEED_DESCRIPTION[tab]}
           action={
             <Button
               className="mt-2 rounded-full font-bold"
