@@ -2,7 +2,7 @@ import { ClockCircleOutlined, EyeOutlined, FieldTimeOutlined } from '@ant-design
 import { Col, Row, Segmented, Typography } from 'antd'
 import { useState } from 'react'
 
-import { getViewingTime } from '../api/analytics'
+import { getFeedViewingTime, getViewingTime } from '../api/analytics'
 import { ViewingSourceChart } from '../charts/ViewingSourceChart'
 import { ViewingTimeChart } from '../charts/ViewingTimeChart'
 import { KpiCard } from '../components/KpiCard'
@@ -38,6 +38,10 @@ export default function ViewingTimePage() {
     (signal) => getViewingTime(filters, apiSource, signal),
     key,
   )
+  const feedViewing = useReport(
+    (signal) => getFeedViewingTime(filters, signal),
+    key,
+  )
 
   const overall = viewing.data?.overall
   const samples = overall?.samples ?? 0
@@ -45,6 +49,8 @@ export default function ViewingTimePage() {
   const totalDuration =
     average === null || average === undefined ? null : average * samples
   const isEmpty = viewing.data && samples === 0
+  const feedOverall = feedViewing.data?.overall
+  const feedIsEmpty = feedViewing.data && feedOverall?.samples === 0
 
   return (
     <div className="page-stack">
@@ -94,6 +100,17 @@ export default function ViewingTimePage() {
             value={formatDuration(totalDuration)}
           />
         </Col>
+        <Col lg={8} sm={12} xs={24}>
+          <KpiCard
+            caption={`${formatNumber(
+              feedOverall?.samples,
+            )} completed feed sessions`}
+            icon={<ClockCircleOutlined />}
+            loading={feedViewing.loading}
+            title="Average feed session"
+            value={formatDuration(feedOverall?.average_duration_ms)}
+          />
+        </Col>
       </Row>
 
       <Row gutter={[16, 16]}>
@@ -131,6 +148,22 @@ export default function ViewingTimePage() {
           </ReportCard>
         </Col>
       </Row>
+
+      <ReportCard
+        description="Average total visible time per completed feed tab visit"
+        empty={feedIsEmpty}
+        error={feedViewing.error}
+        height={320}
+        loading={feedViewing.loading}
+        onRetry={filters.refresh}
+        title="Feed session duration"
+      >
+        <ViewingTimeChart
+          buckets={feedViewing.data?.buckets ?? []}
+          height={320}
+          interval={filters.interval}
+        />
+      </ReportCard>
 
       <ReportCard
         description="Overall and per-source viewing statistics"

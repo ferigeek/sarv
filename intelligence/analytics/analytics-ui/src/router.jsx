@@ -14,6 +14,7 @@ import {
   OverviewPage,
   PeakHoursPage,
   TopicsPage,
+  TrendingPostsPage,
   ViewingTimePage,
 } from './pages/lazyPages'
 import NotFoundPage from './pages/NotFoundPage'
@@ -107,6 +108,14 @@ export const router = createBrowserRouter([
         element: (
           <LazyPage>
             <TopicsPage />
+          </LazyPage>
+        ),
+      },
+      {
+        path: 'trending-posts',
+        element: (
+          <LazyPage>
+            <TrendingPostsPage />
           </LazyPage>
         ),
       },

@@ -2,7 +2,7 @@ import { SearchOutlined, TrophyOutlined, UserOutlined } from '@ant-design/icons'
 import { Col, Input, Row, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 
-import { getMostActiveUsers } from '../api/analytics'
+import { getActivity, getMostActiveUsers } from '../api/analytics'
 import { ActiveUsersTable } from '../components/ActiveUsersTable'
 import { KpiCard } from '../components/KpiCard'
 import { PageTitle } from '../components/PageTitle'
@@ -23,6 +23,7 @@ export default function MostActiveUsersPage() {
     (signal) => getMostActiveUsers(filters, 100, signal),
     key,
   )
+  const activity = useReport((signal) => getActivity(filters, signal), key)
 
   const users = useMemo(
     () => leaderboard.data?.users ?? [],
@@ -65,11 +66,11 @@ export default function MostActiveUsersPage() {
         </Col>
         <Col lg={8} sm={12} xs={24}>
           <KpiCard
-            caption="Users with at least one event in range"
+            caption="Distinct users with at least one event in range"
             icon={<UserOutlined />}
-            loading={leaderboard.loading}
+            loading={activity.loading}
             title="Active users"
-            value={formatNumber(users.length)}
+            value={formatNumber(activity.data?.active_users)}
           />
         </Col>
         <Col lg={8} sm={12} xs={24}>

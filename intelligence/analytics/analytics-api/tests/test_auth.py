@@ -57,6 +57,15 @@ class AuthApiTest(unittest.TestCase):
             user.is_active = active
             session.commit()
 
+    def test_registration_closes_after_first_account(self) -> None:
+        self.assertTrue(
+            self.client.get("/api/auth/registration-status").json()["open"]
+        )
+        self.register("admin")
+        self.assertFalse(
+            self.client.get("/api/auth/registration-status").json()["open"]
+        )
+
     def test_register_returns_created_account(self) -> None:
         response = self.register(" Admin ")
         self.assertEqual(response.status_code, 201)
@@ -68,7 +77,12 @@ class AuthApiTest(unittest.TestCase):
     def test_register_rejects_duplicate_username_case_insensitively(self) -> None:
         self.assertEqual(self.register("admin").status_code, 201)
         response = self.register("ADMIN")
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.status_code, 403)
+
+    def test_register_rejects_second_account(self) -> None:
+        self.assertEqual(self.register("admin").status_code, 201)
+        response = self.register("another-admin")
+        self.assertEqual(response.status_code, 403)
 
     def test_register_rejects_short_password(self) -> None:
         response = self.register(password="short")

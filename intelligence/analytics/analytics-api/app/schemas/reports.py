@@ -94,6 +94,46 @@ class ViewingTimeResponse(BaseModel):
     buckets: list[ViewingBucket]
 
 
+class FeedViewingStats(BaseModel):
+    average_duration_ms: float | None
+    samples: int
+
+
+class FeedViewingBucket(BaseModel):
+    period_start: datetime
+    average_duration_ms: float | None
+    samples: int
+
+
+class FeedViewingTimeResponse(BaseModel):
+    start_time: datetime
+    end_time: datetime
+    interval: str
+    overall: FeedViewingStats
+    buckets: list[FeedViewingBucket]
+
+
+class TrendingPost(BaseModel):
+    post_id: int
+    user_id: int
+    username: str
+    display_name: str
+    content: str
+    created_at: datetime
+    view_count: int
+    like_count: int
+    dislike_count: int
+    comment_count: int
+    engagement_score: int
+
+
+class TrendingPostsResponse(BaseModel):
+    start_time: datetime
+    end_time: datetime
+    limit: int
+    posts: list[TrendingPost]
+
+
 class ActiveUser(BaseModel):
     user_id: int
     username: str

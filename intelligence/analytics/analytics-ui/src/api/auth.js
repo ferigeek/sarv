@@ -8,6 +8,10 @@ export function login(credentials) {
   })
 }
 
+export function getRegistrationStatus() {
+  return request('/api/auth/registration-status', { auth: false })
+}
+
 export function register(credentials) {
   return request('/api/auth/register', {
     method: 'POST',

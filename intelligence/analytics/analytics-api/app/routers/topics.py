@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.cache import CacheUnavailable, JsonCache, get_cache
 from app.config import settings
 from app.db import get_core_db
+from app.metrics import metrics
 from app.dependencies import get_current_user
 from app.models import DashboardUser
 from app.reports.common import resolve_bounds
@@ -78,11 +79,13 @@ def topics(
     response_body = _cached_response(cached)
     if response_body is not None:
         response.headers["X-Cache"] = "HIT"
+        metrics.record_cache("HIT")
         return response_body
 
     result = topics_report(db, start, end, limit)
     if not cache_available:
         response.headers["X-Cache"] = "BYPASS"
+        metrics.record_cache("BYPASS")
         return result
 
     try:
@@ -93,7 +96,9 @@ def topics(
         )
     except CacheUnavailable:
         response.headers["X-Cache"] = "BYPASS"
+        metrics.record_cache("BYPASS")
         return result
 
     response.headers["X-Cache"] = "MISS"
+    metrics.record_cache("MISS")
     return result

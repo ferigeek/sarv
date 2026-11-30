@@ -1,8 +1,9 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Form, Input, Typography } from 'antd'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
+import { getRegistrationStatus } from '../api/auth'
 import { useAuth } from '../auth/useAuth'
 import { AuthShell } from '../components/AuthShell'
 
@@ -15,6 +16,24 @@ export default function RegisterPage() {
   const [form] = Form.useForm()
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [checking, setChecking] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    getRegistrationStatus()
+      .then((status) => {
+        if (active && !status.open) navigate('/login', { replace: true })
+      })
+      .catch(() => {
+        if (active) setError('Unable to check registration availability')
+      })
+      .finally(() => {
+        if (active) setChecking(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [navigate])
 
   async function handleSubmit(values) {
     setError(null)
@@ -121,8 +140,9 @@ export default function RegisterPage() {
 
         <Button
           block
+          disabled={checking}
           htmlType="submit"
-          loading={submitting}
+          loading={submitting || checking}
           size="large"
           type="primary"
         >

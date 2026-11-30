@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -14,6 +14,18 @@ from app.security import create_access_token, hash_password, verify_password
 router = APIRouter()
 
 
+@router.get(
+    "/registration-status",
+    summary="Report whether the first dashboard account can still be created",
+)
+def registration_status(
+    db: Session = Depends(get_analytics_db),
+) -> dict[str, bool]:
+    return {
+        "open": db.scalar(select(func.count()).select_from(DashboardUser)) == 0
+    }
+
+
 @router.post(
     "/register",
     response_model=UserResponse,
@@ -24,6 +36,16 @@ def register(
     payload: RegisterRequest,
     db: Session = Depends(get_analytics_db),
 ) -> DashboardUser:
+    # The dashboard has a single administrative account. Locking for the
+    # count prevents two concurrent requests from both bootstrapping an admin.
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(482754317)"))
+    if db.scalar(select(func.count()).select_from(DashboardUser)) > 0:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Dashboard registration is closed",
+        )
+
     user = DashboardUser(
         username=payload.username,
         password_hash=hash_password(payload.password),

@@ -10,3 +10,4 @@ export const MostActiveUsersPage = lazy(
   () => import('./MostActiveUsersPage'),
 )
 export const TopicsPage = lazy(() => import('./TopicsPage'))
+export const TrendingPostsPage = lazy(() => import('./TrendingPostsPage'))

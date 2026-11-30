@@ -7,7 +7,7 @@ import {
 } from '@ant-design/icons'
 import { Col, Row, Typography } from 'antd'
 
-import { getActivity, getEngagement, getEvents, getMostActiveUsers, getPeakHours, getTopics, getViewingTime } from '../api/analytics'
+import { getActivity, getEngagement, getEvents, getFeedViewingTime, getMostActiveUsers, getPeakHours, getTopics, getViewingTime } from '../api/analytics'
 import { ActiveUsersChart } from '../charts/ActiveUsersChart'
 import { EngagementChart } from '../charts/EngagementChart'
 import { EventTopPie } from '../charts/EventTopPie'
@@ -42,6 +42,10 @@ export default function OverviewPage() {
   const engagement = useReport((signal) => getEngagement(filters, signal), key)
   const peak = useReport((signal) => getPeakHours(filters, signal), key)
   const viewing = useReport((signal) => getViewingTime(filters, null, signal), key)
+  const feedViewing = useReport(
+    (signal) => getFeedViewingTime(filters, signal),
+    key,
+  )
   const topUsers = useReport(
     (signal) => getMostActiveUsers(filters, 5, signal),
     key,
@@ -105,12 +109,14 @@ export default function OverviewPage() {
         <Col lg={8} sm={12} xl={8} xs={24}>
           <KpiCard
             caption={`${formatNumber(
-              viewing.data?.overall.samples,
-            )} viewing samples`}
+              feedViewing.data?.overall.samples,
+            )} completed feed sessions`}
             icon={<EyeOutlined />}
-            loading={viewing.loading}
-            title="Average viewing time"
-            value={formatDuration(viewing.data?.overall.average_duration_ms)}
+            loading={feedViewing.loading}
+            title="Average feed session"
+            value={formatDuration(
+              feedViewing.data?.overall.average_duration_ms,
+            )}
           />
         </Col>
         <Col lg={8} sm={12} xl={8} xs={24}>

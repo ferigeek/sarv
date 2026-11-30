@@ -49,6 +49,24 @@ export function getViewingTime(filters, source, signal) {
   })
 }
 
+export function getFeedViewingTime(filters, signal) {
+  return request('/api/analytics/feed-viewing-time', {
+    params: rangeParams(filters),
+    signal,
+  })
+}
+
+export function getTrendingPosts(filters, limit, signal) {
+  return request('/api/analytics/trending-posts', {
+    params: {
+      start_time: filters.start.toISOString(),
+      end_time: filters.end.toISOString(),
+      limit,
+    },
+    signal,
+  })
+}
+
 export function getMostActiveUsers(filters, limit, signal) {
   return request('/api/analytics/most-active-users', {
     params: {

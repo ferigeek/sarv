@@ -1,8 +1,9 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Form, Input, Typography } from 'antd'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
+import { getRegistrationStatus } from '../api/auth'
 import { useAuth } from '../auth/useAuth'
 import { AuthShell } from '../components/AuthShell'
 
@@ -13,6 +14,21 @@ export default function LoginPage() {
   const { message } = App.useApp()
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [registrationOpen, setRegistrationOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    getRegistrationStatus()
+      .then((status) => {
+        if (active) setRegistrationOpen(Boolean(status.open))
+      })
+      .catch(() => {
+        if (active) setRegistrationOpen(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function handleSubmit(values) {
     setError(null)
@@ -33,9 +49,15 @@ export default function LoginPage() {
       title="Sign in"
       subtitle="Use your analytics dashboard account to continue."
       footer={
-        <Typography.Text type="secondary">
-          No account yet? <Link to="/register">Create one</Link>
-        </Typography.Text>
+        registrationOpen ? (
+          <Typography.Text type="secondary">
+            No account yet? <Link to="/register">Create the administrator account</Link>
+          </Typography.Text>
+        ) : (
+          <Typography.Text type="secondary">
+            Dashboard registration is closed.
+          </Typography.Text>
+        )
       }
     >
       {error ? (
