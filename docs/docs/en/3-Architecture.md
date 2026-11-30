@@ -98,7 +98,7 @@ This subsystem is implemented as an independent Python (FastAPI) service and doe
 - **Posts from followings:** recent posts by users the requesting user follows (limit 50)
 - **Posts from followers:** recent posts by users that follow the requesting user (limit 50)
 
-Candidates are deduplicated (preserving `trending → following → follower` order), scored, sorted by descending score, and paginated. `GET /feed?user_id=&page=&size=` (health via `GET /health`) returns `{user_id, posts: [{post_id, score}], page, size, total}` with server-side `score desc` order; see [6-Recommendation.md](./6-Recommendation.md) for scoring formula and API details.
+Candidates are deduplicated (preserving `trending → following → follower` order). A compact model trained offline on MIND estimates content relevance from the user's liked-post history, and its output is combined with author affinity, followed-author, recency, and popularity signals. Results are sorted by descending score and paginated. `GET /feed?user_id=&page=&size=` (health via `GET /health`) returns `{user_id, posts: [{post_id, score}], page, size, total}` with server-side `score desc` order; see [6-Recommendation.md](./6-Recommendation.md) for model training, scoring weights, and API details.
 
 > **Note on the contract:** the service currently returns both `post_id` and `score`. The intended contract is that the recommendation service returns **only post IDs** to the Core Backend, and the backend hydrates the full post data from the database before responding. Currently the backend ignores `score` except for order and hydrates via `findAllByIdsFiltered` preserving rank order.
 
@@ -153,6 +153,7 @@ As a result, each category of data is stored in the environment most suitable fo
 | Media storage on local filesystem | Implemented |
 | Event logging (`event_logs`) | Implemented — 14 event types incl. `REGISTER`, `QUOTE_POST`, and `FEED_DWELL`; `REQUEST_FEED` with `metadata {feed_type}`; post dwell via `POST /api/posts/{id}/dwell`; feed-session dwell via `POST /api/feed/dwell`; grouped by tab-scoped `session_id` |
 | Feed generation (chronological / following / smart feed) | Implemented — `GET /api/feed/chronological`, `GET /api/feed/following`, and `GET /api/feed/recommended` with `Page<PostResponse>` and graceful fallback |
+| Recommendation service | Implemented — trending/following/follower candidates, MIND-trained content relevance, author affinity, recency/popularity scoring, cold-start and model-failure fallback |
 | Backend ↔ Recommendation integration | Implemented — `RestClient` (`recommendation.base-url` / `RECOMMENDATION_URL`, 1500 ms timeout), `RecommendationClient` → `GET /feed?user_id=&page=&size=`, hydration via `findAllByIdsFiltered`, healthcheck on `GET /health` |
 | Analytics subsystem | Implemented — read-only FastAPI service and React dashboard: activity, event breakdown, TF-IDF post topics, engagement, peak hours, viewing time, most-active leaderboard, plus Redis-cached topic reports (see [8-Analytics.md](./8-Analytics.md)) |
 | Backend ↔ Analytics integration | Implemented — `GET /api/topics/hot` authenticates a general user, then `AnalyticsClient` requests the fixed five-topic, seven-day report from `GET /api/analytics/public/topics` with a configurable timeout; failures return `502` without affecting feeds |

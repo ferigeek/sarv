@@ -1,0 +1,36 @@
+name: Recommendation Tests
+
+on:
+  push:
+    paths:
+      - 'intelligence/recommendation/**'
+      - '.github/workflows/recommendation.yml'
+  pull_request:
+    paths:
+      - 'intelligence/recommendation/**'
+      - '.github/workflows/recommendation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recommendation-tests:
+    name: Recommendation service tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        working-directory: intelligence/recommendation
+        run: uv sync --locked
+
+      - name: Run recommendation tests
+        working-directory: intelligence/recommendation
+        run: uv run --frozen python -m unittest discover -s tests -v

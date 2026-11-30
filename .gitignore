@@ -390,3 +390,6 @@ http-client.private.env.json
 
 .idea
 .vscode
+
+# Local research datasets
+/MIND dataset/

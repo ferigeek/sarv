@@ -106,6 +106,10 @@ uv run --frozen python -m unittest discover -s tests -v
 # Analytics dashboard
 cd intelligence/analytics/analytics-ui && npm ci
 npm run lint && node --test && npm run build
+
+# Recommendation service
+cd intelligence/recommendation
+uv run python -m unittest discover -s tests -v
 ```
 
 Load tests are documented in [`load_tests/README.md`](load_tests/README.md), and

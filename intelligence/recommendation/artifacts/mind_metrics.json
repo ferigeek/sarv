@@ -1,0 +1,31 @@
+{
+  "model": "artifacts/mind_content_model.joblib",
+  "trained_at": "2026-11-30T10:53:28.933483+00:00",
+  "weights": {
+    "mean_history_similarity": 7.424611606153683,
+    "max_recent_similarity": -0.19200235839141877,
+    "latest_similarity": -1.4086600478768243,
+    "log_history_size": -0.03143326617990412
+  },
+  "intercept": -3.2395971582661844,
+  "metrics": {
+    "dev_impressions": 4514,
+    "ranking": {
+      "content_model": {
+        "ndcg@10": 0.3563,
+        "mrr@10": 0.3041
+      },
+      "cosine_similarity": {
+        "ndcg@10": 0.3554,
+        "mrr@10": 0.3035
+      },
+      "popularity": {
+        "ndcg@10": 0.3298,
+        "mrr@10": 0.2705
+      }
+    },
+    "train_examples": 1838384,
+    "train_impressions": 1838384,
+    "train_behaviors_used": 48938
+  }
+}
