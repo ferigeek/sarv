@@ -48,7 +48,15 @@ The client runs at `http://localhost:5173`. Vite proxies `/api` to the Spring Bo
 | `npm run lint` | Lint both workspaces |
 | `npm run typecheck` | Type-check both workspaces |
 | `npm test` | Run Vitest unit and component tests |
-| `npm run test:e2e` | Run Playwright browser tests |
+| `npm run test:e2e` | Run mocked Playwright browser tests |
+| `npx playwright test -c playwright.live.config.ts` | Run the real-stack API workflow against a running backend |
+
+The live test creates disposable users prefixed `e2e-author` and `e2e-reader`.
+Remove them from a development database with:
+
+```sql
+DELETE FROM users WHERE username LIKE 'e2e-%';
+```
 
 ## Routes
 
