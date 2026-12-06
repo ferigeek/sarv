@@ -126,7 +126,7 @@ export function PostSkeletons({ count = 4 }: { count?: number }) {
     <div aria-label="Loading posts" role="status">
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="flex gap-3 border-b p-4">
-          <Skeleton className="size-10 shrink-0 rounded-full" />
+          <Skeleton className="size-10 shrink-0 rounded-none" />
           <div className="flex-1 space-y-3 pt-1">
             <Skeleton className="h-3.5 w-36" />
             <Skeleton className="h-3.5 w-full" />

@@ -12,7 +12,7 @@ export function Brand({ size = 32 }: { size?: number }) {
         alt=""
         width={size}
         height={size}
-        className="rounded-[22%]"
+        className="rounded-none"
       />
       <span className="text-xl font-bold tracking-tight text-foreground">
         Sarv

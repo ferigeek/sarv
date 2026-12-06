@@ -27,7 +27,7 @@ export class AppErrorBoundary extends React.Component<
           <img
             src="/icons/icon_sarv_128.png"
             alt=""
-            className="mx-auto size-14 rounded-[22%]"
+            className="mx-auto size-14 rounded-none"
           />
           <h1 className="mt-5 text-2xl font-bold">Something went wrong</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -36,7 +36,7 @@ export class AppErrorBoundary extends React.Component<
           </p>
           <button
             type="button"
-            className="mt-6 h-10 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground"
+            className="mt-6 h-10 rounded-none bg-primary px-5 text-sm font-bold text-primary-foreground"
             onClick={() => window.location.reload()}
           >
             Reload Sarv

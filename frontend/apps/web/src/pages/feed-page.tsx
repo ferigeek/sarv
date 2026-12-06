@@ -182,7 +182,7 @@ export function FeedPage() {
             >
               {label}
               {tab === value && (
-                <span className="absolute inset-x-0 bottom-0 mx-auto h-1 w-14 rounded-full bg-primary" />
+                <span className="absolute inset-x-0 bottom-0 h-[3px] bg-primary" />
               )}
             </button>
           ))}
@@ -204,7 +204,7 @@ export function FeedPage() {
         <span className="min-w-0 flex-1 truncate text-base text-muted-foreground sm:text-lg">
           What&apos;s happening?
         </span>
-        <span className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground">
+        <span className="inline-flex h-9 items-center gap-2 rounded-none bg-primary px-4 text-sm font-bold text-primary-foreground">
           <HugeiconsIcon icon={SentIcon} size={16} />
           Post
         </span>
@@ -220,7 +220,7 @@ export function FeedPage() {
           description={EMPTY_FEED_DESCRIPTION[tab]}
           action={
             <Button
-              className="mt-2 rounded-full font-bold"
+              className="mt-2 rounded-none font-bold"
               onClick={openComposer}
             >
               Create a post
@@ -252,7 +252,7 @@ export function FeedPage() {
             <div className="flex justify-center p-5">
               <Button
                 variant="outline"
-                className="rounded-full"
+                className="rounded-none"
                 disabled={loadingMore}
                 onClick={() => void loadPage(page + 1, true)}
               >

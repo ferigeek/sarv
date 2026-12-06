@@ -134,7 +134,7 @@ export function SearchDialog({
 
         <div className="shrink-0 border-b p-3">
           <div className="flex items-center gap-2">
-            <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-muted px-4 focus-within:ring-2 focus-within:ring-primary/60">
+            <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-none bg-muted px-4 focus-within:ring-2 focus-within:ring-primary/60">
               <HugeiconsIcon
                 icon={Search01Icon}
                 size={19}
@@ -160,7 +160,7 @@ export function SearchDialog({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11 shrink-0 rounded-full"
+              className="size-11 shrink-0 rounded-none"
               aria-label="Close search"
               onClick={() => onOpenChange(false)}
             >
@@ -181,7 +181,7 @@ export function SearchDialog({
                 aria-selected={tab === item.value}
                 onClick={() => setTab(item.value)}
                 className={cn(
-                  "min-h-11 rounded-full px-4 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:min-h-9 sm:px-3.5",
+                  "min-h-11 rounded-none px-4 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:min-h-9 sm:px-3.5",
                   tab === item.value && "bg-muted font-semibold text-foreground"
                 )}
               >

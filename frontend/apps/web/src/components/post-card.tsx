@@ -208,7 +208,7 @@ function ActionButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "relative z-10 inline-flex h-11 min-w-11 touch-manipulation items-center justify-center gap-1.5 rounded-full px-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:h-8 sm:min-w-8 sm:justify-start",
+        "relative z-10 inline-flex h-11 min-w-11 touch-manipulation items-center justify-center gap-1.5 rounded-none px-2 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:h-8 sm:min-w-8 sm:justify-start",
         active && "text-primary",
         className
       )}
@@ -421,7 +421,7 @@ export function PostCard({
       <div className="flex gap-3">
         <Link
           to={`/profile/${post.userId}`}
-          className="relative z-10 h-fit rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="relative z-10 h-fit rounded-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           aria-label={`View ${authorName}'s profile`}
         >
           <UserAvatar
@@ -473,7 +473,7 @@ export function PostCard({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="relative z-10 size-11 shrink-0 rounded-full sm:size-8"
+                      className="relative z-10 size-11 shrink-0 rounded-none sm:size-8"
                       aria-label="Post actions"
                     />
                   }
@@ -556,7 +556,7 @@ export function PostCard({
                 ariaLabel="Reply"
                 disabled={!canInteract}
                 onClick={() => navigate(`/post/${post.id}`)}
-                className="hover:bg-pink-500/10 hover:text-pink-500"
+                className="hover:bg-rose-500/10 hover:text-rose-500"
               />
             )}
             <ActionButton
@@ -564,7 +564,7 @@ export function PostCard({
               ariaLabel="Repost"
               disabled={!canInteract}
               onClick={() => setShowRepost(true)}
-              className="hover:bg-emerald-500/10 hover:text-emerald-500"
+              className="hover:bg-teal-500/10 hover:text-teal-600"
             />
             <ActionButton
               icon={ThumbsUpIcon}
@@ -573,7 +573,6 @@ export function PostCard({
               active={reaction === 1}
               disabled={!canInteract || reacting}
               onClick={() => void react(1)}
-              className="hover:bg-emerald-500/10 hover:text-emerald-500"
             />
             <ActionButton
               icon={ThumbsDownIcon}
@@ -582,6 +581,7 @@ export function PostCard({
               active={reaction === -1}
               disabled={!canInteract || reacting}
               onClick={() => void react(-1)}
+              className="hover:bg-amber-500/10 hover:text-amber-600"
             />
             <ActionButton
               icon={Share01Icon}
@@ -616,14 +616,14 @@ export function PostCard({
           <DialogFooter>
             <Button
               variant="outline"
-              className="h-11 rounded-full sm:h-9"
+              className="h-11 rounded-none sm:h-9"
               disabled={reposting}
               onClick={() => setShowRepost(false)}
             >
               Cancel
             </Button>
             <Button
-              className="h-11 rounded-full font-bold sm:h-9"
+              className="h-11 rounded-none font-bold sm:h-9"
               disabled={reposting}
               onClick={() => void confirmRepost()}
             >
@@ -662,7 +662,7 @@ export function PostCard({
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 rounded-full sm:h-9"
+                className="h-11 rounded-none sm:h-9"
                 disabled={savingEdit}
                 onClick={() => setEditOpen(false)}
               >
@@ -670,7 +670,7 @@ export function PostCard({
               </Button>
               <Button
                 type="submit"
-                className="h-11 rounded-full font-bold sm:h-9"
+                className="h-11 rounded-none font-bold sm:h-9"
                 disabled={savingEdit}
               >
                 {savingEdit ? "Saving…" : "Save changes"}
@@ -694,7 +694,7 @@ export function PostCard({
           <DialogFooter>
             <Button
               variant="outline"
-              className="h-11 rounded-full sm:h-9"
+              className="h-11 rounded-none sm:h-9"
               disabled={deleting}
               onClick={() => setDeleteOpen(false)}
             >
@@ -702,7 +702,7 @@ export function PostCard({
             </Button>
             <Button
               variant="destructive"
-              className="h-11 rounded-full font-bold sm:h-9"
+              className="h-11 rounded-none font-bold sm:h-9"
               disabled={deleting}
               onClick={() => void confirmDelete()}
             >

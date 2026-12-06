@@ -224,7 +224,7 @@ export function ComposeDialog({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-11 rounded-full sm:size-9"
+            className="size-11 rounded-none sm:size-9"
             disabled={busy}
             onClick={() => onOpenChange(false)}
             aria-label="Close composer"
@@ -311,7 +311,7 @@ export function ComposeDialog({
                 type="button"
                 variant="secondary"
                 size="icon"
-                className="absolute top-2 right-2 size-9 rounded-full bg-background/90 shadow-sm backdrop-blur"
+                className="absolute top-2 right-2 size-9 rounded-none bg-background/90 shadow-sm backdrop-blur"
                 onClick={clearFile}
                 disabled={publishing}
                 aria-label="Remove attachment"
@@ -342,7 +342,7 @@ export function ComposeDialog({
               type="button"
               variant="outline"
               size="sm"
-              className="mt-3 rounded-full"
+              className="mt-3 rounded-none"
               onClick={() => void startUpload(file)}
             >
               Retry upload
@@ -356,7 +356,7 @@ export function ComposeDialog({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11 rounded-full text-primary sm:size-9"
+              className="size-11 rounded-none text-primary sm:size-9"
               onClick={() => fileRef.current?.click()}
               disabled={busy || Boolean(file)}
               aria-label="Add media"
@@ -400,7 +400,7 @@ export function ComposeDialog({
             </span>
             <Button
               type="button"
-              className="h-11 rounded-full px-5 font-bold sm:h-9"
+              className="h-11 rounded-none px-5 font-bold sm:h-9"
               disabled={
                 busy ||
                 (!content.trim() && mediaId === null) ||

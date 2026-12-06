@@ -16,7 +16,7 @@ import { cn } from "@workspace/ui/lib/utils"
 
 function navClass({ isActive }: { isActive: boolean }) {
   return cn(
-    "group flex h-12 items-center gap-4 rounded-full px-3 text-lg text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+    "group flex h-12 items-center gap-4 rounded-none px-3 text-lg text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
     isActive && "font-bold"
   )
 }
@@ -77,7 +77,7 @@ export function LeftNavigation({
               alt=""
               width={30}
               height={30}
-              className="rounded-[22%]"
+              className="rounded-none"
             />
           </NavLink>
         </span>
@@ -120,7 +120,7 @@ export function LeftNavigation({
 
       <Button
         onClick={onCompose}
-        className="mt-5 h-12 w-12 rounded-full p-0 text-base font-bold shadow-sm xl:w-full"
+        className="mt-5 h-12 w-12 rounded-none p-0 text-base font-bold shadow-sm xl:w-full"
         aria-label="Create post"
       >
         <HugeiconsIcon icon={Add01Icon} size={23} className="xl:hidden" />
@@ -195,7 +195,7 @@ export function MobileBottomNavigation({
           aria-label="Create post"
           className="flex items-center justify-center"
         >
-          <span className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+          <span className="flex size-11 items-center justify-center rounded-none bg-primary text-primary-foreground shadow-sm">
             <HugeiconsIcon icon={Add01Icon} size={24} strokeWidth={2.2} />
           </span>
         </button>
@@ -223,7 +223,7 @@ export function SearchTrigger({ onSearch }: { onSearch: () => void }) {
     <button
       type="button"
       onClick={onSearch}
-      className="flex h-11 w-full items-center gap-3 rounded-full bg-muted px-4 text-start text-sm text-muted-foreground transition-colors hover:bg-muted/75 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="flex h-11 w-full items-center gap-3 rounded-none bg-muted px-4 text-start text-sm text-muted-foreground transition-colors hover:bg-muted/75 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <HugeiconsIcon icon={Search01Icon} size={19} />
       Search Sarv

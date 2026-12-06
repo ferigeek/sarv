@@ -29,7 +29,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         </p>
         <div
           aria-hidden="true"
-          className="absolute top-1/4 -right-40 size-[34rem] rounded-full bg-primary/10 blur-3xl"
+          className="absolute top-1/4 -right-40 size-[34rem] rounded-none bg-primary/10 blur-3xl"
         />
       </section>
 
@@ -133,7 +133,7 @@ export function LoginPage() {
           type="submit"
           size="lg"
           disabled={submitting}
-          className="h-12 w-full rounded-full text-base font-bold"
+          className="h-12 w-full rounded-none text-base font-bold"
         >
           {submitting ? "Signing in…" : "Sign in"}
         </Button>

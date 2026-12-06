@@ -266,7 +266,7 @@ export function ProfilePage() {
             <Button
               variant="ghost"
               size="icon"
-              className="size-11 rounded-full sm:size-9"
+              className="size-11 rounded-none sm:size-9"
               onClick={goBack}
             >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -287,7 +287,7 @@ export function ProfilePage() {
             <Button
               variant="ghost"
               size="icon"
-              className="size-11 rounded-full sm:size-9"
+              className="size-11 rounded-none sm:size-9"
               onClick={goBack}
             >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -311,7 +311,7 @@ export function ProfilePage() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-11 rounded-full sm:size-9"
+            className="size-11 rounded-none sm:size-9"
             onClick={goBack}
           >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -320,16 +320,16 @@ export function ProfilePage() {
         }
       />
 
-      <div className="h-32 bg-gradient-to-br from-primary/30 via-primary/10 to-sky-400/20 sm:h-40" />
+      <div className="h-32 bg-gradient-to-br from-primary/30 via-primary/10 to-teal-400/20 sm:h-40" />
 
       <div className="px-4 pb-4">
         <div className="-mt-12 flex items-end justify-between gap-3 sm:-mt-14">
-          <div className="rounded-full bg-background p-1">
+          <div className="rounded-none bg-background p-1">
             {avatarPreview ? (
               <img
                 src={avatarPreview}
                 alt=""
-                className="size-24 rounded-full object-cover sm:size-28"
+                className="size-24 rounded-none object-cover sm:size-28"
               />
             ) : (
               <UserAvatar
@@ -344,7 +344,7 @@ export function ProfilePage() {
             {isSelf ? (
               <Button
                 variant="outline"
-                className="h-11 rounded-full font-semibold sm:h-9"
+                className="h-11 rounded-none font-semibold sm:h-9"
                 onClick={() => setEditOpen(true)}
               >
                 <HugeiconsIcon icon={PencilEdit01Icon} size={16} />
@@ -353,7 +353,7 @@ export function ProfilePage() {
             ) : (
               <Button
                 variant={following ? "outline" : "default"}
-                className="h-11 min-w-24 rounded-full font-bold sm:h-9"
+                className="h-11 min-w-24 rounded-none font-bold sm:h-9"
                 disabled={followBusy}
                 onClick={() => void toggleFollow()}
               >
@@ -423,7 +423,7 @@ export function ProfilePage() {
           </div>
         )}
         {saved && (
-          <p className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-600 dark:text-emerald-400">
+          <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-primary">
             Profile updated.
           </p>
         )}
@@ -469,7 +469,7 @@ export function ProfilePage() {
             <div className="flex justify-center p-5">
               <Button
                 variant="outline"
-                className="rounded-full"
+                className="rounded-none"
                 disabled={loadingPosts}
                 onClick={() => void loadPosts(profile.id, page + 1, true)}
               >
@@ -495,7 +495,7 @@ export function ProfilePage() {
                 <img
                   src={avatarPreview}
                   alt="Selected profile"
-                  className="size-16 rounded-full object-cover"
+                  className="size-16 rounded-none object-cover"
                 />
               ) : (
                 <UserAvatar
@@ -507,7 +507,7 @@ export function ProfilePage() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 rounded-full sm:h-9"
+                className="h-11 rounded-none sm:h-9"
                 disabled={saving}
                 onClick={() => avatarInput.current?.click()}
               >
@@ -577,7 +577,7 @@ export function ProfilePage() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 rounded-full sm:h-9"
+                className="h-11 rounded-none sm:h-9"
                 disabled={saving}
                 onClick={() => setEditOpen(false)}
               >
@@ -585,7 +585,7 @@ export function ProfilePage() {
               </Button>
               <Button
                 type="submit"
-                className="h-11 rounded-full font-bold sm:h-9"
+                className="h-11 rounded-none font-bold sm:h-9"
                 disabled={saving}
               >
                 {saving ? "Saving…" : "Save changes"}

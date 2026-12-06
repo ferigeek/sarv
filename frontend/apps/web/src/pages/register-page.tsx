@@ -246,7 +246,7 @@ export function RegisterPage() {
             type="submit"
             size="lg"
             disabled={submitting}
-            className="h-12 w-full rounded-full text-base font-bold"
+            className="h-12 w-full rounded-none text-base font-bold"
           >
             {submitting ? "Creating account…" : "Continue"}
           </Button>
@@ -258,7 +258,7 @@ export function RegisterPage() {
               <img
                 src={preview}
                 alt="Selected profile"
-                className="size-16 rounded-full object-cover"
+                className="size-16 rounded-none object-cover"
               />
             ) : (
               <UserAvatar
@@ -271,7 +271,7 @@ export function RegisterPage() {
               type="button"
               variant="outline"
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-full"
+              className="rounded-none"
             >
               {file ? "Choose another photo" : "Choose a photo"}
             </Button>
@@ -319,7 +319,7 @@ export function RegisterPage() {
               size="lg"
               disabled={submitting}
               onClick={() => navigate(redirect, { replace: true })}
-              className="h-12 flex-1 rounded-full"
+              className="h-12 flex-1 rounded-none"
             >
               Skip for now
             </Button>
@@ -327,7 +327,7 @@ export function RegisterPage() {
               type="submit"
               size="lg"
               disabled={submitting}
-              className="h-12 flex-1 rounded-full font-bold"
+              className="h-12 flex-1 rounded-none font-bold"
             >
               {submitting ? "Saving…" : "Finish"}
             </Button>

@@ -115,7 +115,7 @@ export function ReactedPostsPage() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-11 rounded-full sm:size-9"
+            className="size-11 rounded-none sm:size-9"
             onClick={() => navigate(-1)}
           >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -143,7 +143,7 @@ export function ReactedPostsPage() {
           >
             {item.label}
             {tab === item.value && (
-              <span className="absolute inset-x-0 bottom-0 mx-auto h-1 w-12 rounded-full bg-primary" />
+              <span className="absolute inset-x-0 bottom-0 h-[3px] bg-primary" />
             )}
           </button>
         ))}
@@ -178,7 +178,7 @@ export function ReactedPostsPage() {
             <div className="flex justify-center p-5">
               <Button
                 variant="outline"
-                className="h-11 rounded-full sm:h-9"
+                className="h-11 rounded-none sm:h-9"
                 disabled={loading}
                 onClick={() => void loadMore()}
               >

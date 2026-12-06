@@ -51,7 +51,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
           <Button
             variant="ghost"
             className={cn(
-              "rounded-full",
+              "rounded-none",
               compact
                 ? "size-11 justify-center p-0"
                 : "h-12 w-full justify-start gap-3 px-2 text-start"

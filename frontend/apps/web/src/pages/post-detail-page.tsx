@@ -124,7 +124,7 @@ export function PostDetailPage() {
             <Button
               variant="ghost"
               size="icon"
-              className="size-11 rounded-full sm:size-9"
+              className="size-11 rounded-none sm:size-9"
               onClick={goBack}
             >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -145,7 +145,7 @@ export function PostDetailPage() {
             <Button
               variant="ghost"
               size="icon"
-              className="size-11 rounded-full sm:size-9"
+              className="size-11 rounded-none sm:size-9"
               onClick={goBack}
             >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -168,7 +168,7 @@ export function PostDetailPage() {
           <Button
             variant="ghost"
             size="icon"
-            className="size-11 rounded-full sm:size-9"
+            className="size-11 rounded-none sm:size-9"
             onClick={goBack}
           >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={21} />
@@ -184,7 +184,7 @@ export function PostDetailPage() {
           {post.commentCount} {post.commentCount === 1 ? "reply" : "replies"}
         </h2>
         <Button
-          className="h-11 rounded-full font-bold sm:h-9"
+          className="h-11 rounded-none font-bold sm:h-9"
           onClick={() => setComposeOpen(true)}
         >
           <HugeiconsIcon icon={Comment01Icon} size={17} />
@@ -216,7 +216,7 @@ export function PostDetailPage() {
           >
             {label}
             {sort === value && (
-              <span className="absolute inset-x-0 bottom-0 mx-auto h-1 w-12 rounded-full bg-primary" />
+              <span className="absolute inset-x-0 bottom-0 h-[3px] bg-primary" />
             )}
           </button>
         ))}
@@ -235,7 +235,7 @@ export function PostDetailPage() {
           description="Be the first to join this conversation."
           action={
             <Button
-              className="mt-2 rounded-full font-bold"
+              className="mt-2 rounded-none font-bold"
               onClick={() => setComposeOpen(true)}
             >
               Write a reply
@@ -258,7 +258,7 @@ export function PostDetailPage() {
             <div className="flex justify-center p-5">
               <Button
                 variant="outline"
-                className="h-11 rounded-full sm:h-9"
+                className="h-11 rounded-none sm:h-9"
                 disabled={commentsLoading}
                 onClick={() => void loadComments(commentsPage + 1, true)}
               >

@@ -37,7 +37,7 @@ export function ThemeMenu({ compact = false }: { compact?: boolean }) {
             variant="ghost"
             size={compact ? "icon" : "default"}
             className={cn(
-              "justify-start rounded-full text-muted-foreground hover:text-foreground",
+              "justify-start rounded-none text-muted-foreground hover:text-foreground",
               compact ? "size-11 sm:size-9" : "h-11 gap-3 px-3"
             )}
           />
