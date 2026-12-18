@@ -60,21 +60,13 @@ A genuine online engagement comparison needs a counterbalanced user study or pro
 
 ## Offline recommendation quality
 
-The trained MIND content model was evaluated separately on 4,514 held-out impressions:
-
-| Ranker | nDCG@10 | MRR@10 |
-|---|---:|---:|
-| Content model | 0.3563 | 0.3041 |
-| Cosine similarity | 0.3554 | 0.3035 |
-| Popularity baseline | 0.3298 | 0.2705 |
-
-The content model improves nDCG@10 over popularity by 2.65 percentage points. MIND contains news clicks rather than Sarv likes or follow behavior, so these numbers validate content relevance only; Sarv social features remain deterministic.
+The current PyTorch training script reports training losses only and has no separate held-out ranking evaluation. MIND contains news clicks rather than Sarv likes or follow behavior, so content relevance still needs online validation; Sarv social features remain deterministic.
 
 ## Interpretation
 
 - The chronological feed is the faster baseline.
 - The recommended feed adds personalization latency while remaining within a usable local-stack envelope.
-- Recommendation ranking uses recency, popularity, follow state, author affinity, and learned content relevance.
+- Recommendation ranking uses recency, popularity, follow state, and learned neural content relevance.
 - The synthetic evaluation cannot demonstrate real engagement gains.
 - The system degrades to chronological results when the recommendation service is unavailable or returns no candidates.
 

@@ -61,24 +61,23 @@ flowchart LR
 - **Social content:** text/media posts, comments, quotes, reposts, edit/delete ownership checks, likes, dislikes, follows, search, and pagination.
 - **Feeds:** chronological, followed-user, and personalized feeds with graceful recommendation fallback.
 - **Behavior data:** centralized logging for authentication, feeds, posts, profiles, reactions, follows, creation, and dwell.
-- **Recommendation:** recent candidates, recency, popularity, follow state, author affinity, learned content relevance, and deterministic ordering.
+- **Recommendation:** recent candidates, recency, popularity, follow state, learned neural content relevance, and deterministic ordering.
 - **Analytics:** active users, engagement, event distribution, peak hours, viewing time, trending posts, active users, and TF-IDF topics.
 - **Operations:** health checks, structured errors, Prometheus metrics, Grafana dashboards, alerts, caching, and indexes.
 - **Responsive client:** desktop/mobile layouts, accessible controls, light/dark themes, RTL content, and real browser coverage.
 
 ## Feed ranking design
 
-The recommendation service reads candidates from the seven-day trending, followed-author, and follower pools. It removes duplicates and deleted/non-normal posts, then scores each candidate:
+The recommendation service reads up to 200 recent non-deleted normal posts from the last seven days, with followed authors first. It scores each candidate:
 
 ```text
-0.40 × learned content relevance
-+ 0.15 × author affinity
+0.55 × learned neural content relevance
 + 0.15 × followed-author signal
 + 0.15 × recency
 + 0.15 × popularity
 ```
 
-Content relevance comes from a logistic-regression model over TF-IDF similarity features trained on MIND. The remaining signals use Sarv's own follows, reactions, and event logs. Ties are deterministic. The core backend hydrates ranked IDs, preserves order, records views, and falls back to chronology on failure or an empty result.
+Content relevance comes from a small PyTorch two-tower text model trained on MIND. The remaining signals use Sarv's own follows and post counters. Ties are deterministic. The core backend hydrates ranked IDs, preserves order, records views, and falls back to chronology on failure or an empty result.
 
 ## Evaluation summary
 

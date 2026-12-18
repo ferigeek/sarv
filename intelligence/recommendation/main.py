@@ -3,9 +3,9 @@ import logging
 from fastapi import FastAPI, Query
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from candidate import CandidateGenerator
-from content_model import load_content_model
-from scoring import normalize_content_scores, rank_posts
+from database import get_candidate_posts, get_liked_post_contents
+from model import load_model
+from scoring import normalize_scores, rank_posts
 
 logger = logging.getLogger(__name__)
 
@@ -17,18 +17,21 @@ Instrumentator(excluded_handlers=["/metrics", "/health"]).instrument(app).expose
 
 def _load_model():
     try:
-        return load_content_model()
+        model = load_model()
+        if model is None:
+            logger.warning("Model artifact not found; using social ranking only")
+        return model
     except Exception:
-        logger.exception("Failed to load the content recommendation model")
+        logger.exception("Failed to load the recommendation model")
         return None
 
 
-CONTENT_MODEL = _load_model()
+MODEL = _load_model()
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model_loaded": CONTENT_MODEL is not None}
+    return {"status": "ok", "model_loaded": MODEL is not None}
 
 
 @app.get("/feed")
@@ -37,24 +40,15 @@ def get_feed(
     page: int = Query(0, ge=0, description="Zero-based page index"),
     size: int = Query(20, ge=1, le=100, description="Page size"),
 ):
-    """
-    Returns a ranked list of recommended post IDs with their scores
-    for the given user. Supports pagination via page/size forwarded from
-    the backend; sorting is always by server-side ranking (score desc).
-    """
-    candidate_set = CandidateGenerator(user_id).generate_candidates()
-    posts = candidate_set.posts
+    posts = get_candidate_posts(user_id)
+    history = get_liked_post_contents(user_id)
 
-    content_scores = _score_contents(
-        candidate_set.history_contents,
-        [post.content or "" for post in posts],
-    )
-    ranked = rank_posts(posts, normalize_content_scores(content_scores))
+    raw_scores = _score_contents(history, [post.content or "" for post in posts])
+    ranked = rank_posts(posts, normalize_scores(raw_scores))
 
     total = len(ranked)
     start = page * size
-    end = start + size
-    paged = ranked[start:end] if start < total else []
+    paged = ranked[start : start + size]
 
     return {
         "user_id": user_id,
@@ -68,12 +62,12 @@ def get_feed(
     }
 
 
-def _score_contents(history: list[str], candidate_texts: list[str]) -> list[float]:
-    if CONTENT_MODEL is None or not history or not candidate_texts:
-        return [0.0] * len(candidate_texts)
+def _score_contents(history: list[str], candidates: list[str]) -> list[float]:
+    if MODEL is None or not history or not candidates:
+        return [0.0] * len(candidates)
 
     try:
-        return CONTENT_MODEL.score(history, candidate_texts)
+        return MODEL.score(history, candidates)
     except Exception:
-        logger.exception("Content model scoring failed; using social ranking only")
-        return [0.0] * len(candidate_texts)
+        logger.exception("Model scoring failed; using social ranking only")
+        return [0.0] * len(candidates)

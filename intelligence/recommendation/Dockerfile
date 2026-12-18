@@ -10,12 +10,7 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 COPY pyproject.toml uv.lock ./
 
-RUN uv sync --frozen --no-install-project
-
-COPY main.py candidate.py scoring.py database.py content_model.py ./
-COPY artifacts/mind_content_model.joblib ./artifacts/
-
-RUN uv sync --frozen
+RUN uv sync --frozen --no-install-project --no-dev
 
 
 # ---------- Runtime stage ----------
@@ -26,16 +21,11 @@ WORKDIR /app
 RUN useradd --create-home --shell /usr/sbin/nologin appuser
 
 COPY --from=build --chown=appuser:appuser /app/.venv /app/.venv
-
-COPY --from=build --chown=appuser:appuser /app/main.py /app/main.py
-COPY --from=build --chown=appuser:appuser /app/candidate.py /app/candidate.py
-COPY --from=build --chown=appuser:appuser /app/scoring.py /app/scoring.py
-COPY --from=build --chown=appuser:appuser /app/database.py /app/database.py
-COPY --from=build --chown=appuser:appuser /app/content_model.py /app/content_model.py
-COPY --from=build --chown=appuser:appuser /app/artifacts /app/artifacts
+COPY main.py model.py database.py scoring.py /app/
+COPY artifacts/mind_recommender.pth /app/artifacts/mind_recommender.pth
 
 ENV PATH="/app/.venv/bin:$PATH" \
-    RECOMMENDATION_MODEL_PATH="/app/artifacts/mind_content_model.joblib"
+    RECOMMENDATION_MODEL_PATH="/app/artifacts/mind_recommender.pth"
 
 USER appuser
 

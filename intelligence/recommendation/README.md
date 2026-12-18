@@ -1,10 +1,10 @@
 # Recommendation Service
 
-FastAPI service for the personalized Sarv feed. It reads candidate posts and user signals from the shared PostgreSQL database, ranks them, and returns post IDs with scores.
+FastAPI service for the personalized Sarv feed. It reads candidate posts and liked-post history from PostgreSQL, scores them with a small PyTorch model trained on the MIND dataset plus social signals, and returns ranked post IDs.
 
 ```text
 GET /feed?user_id=&page=&size=  -> ranked post_id + score with total
-GET /health                     -> status and whether the content model loaded
+GET /health                     -> status and whether the model loaded
 GET /metrics                    -> Prometheus metrics
 ```
 
@@ -12,58 +12,40 @@ The Core Backend calls `GET /feed` from `GET /api/feed/recommended` and falls ba
 
 ## Ranking
 
-Candidates come from recent trending posts, posts from followed users, and posts from followers. Duplicate posts are removed, and a post receives the followed-author signal if any source is a followed author.
-
-A content model trained on the [MIND dataset](https://msnews.github.io/) estimates how similar each candidate is to posts the user liked. Its per-request outputs are scaled to `[0, 1]`, then combined with social signals:
+1. Candidates are up to 200 recent non-deleted `NORMAL` posts from the last 7 days, with followed authors first and then higher engagement.
+2. The user's latest 20 liked post contents are used as their history.
+3. The PyTorch model estimates click relevance for each candidate from the history and candidate text.
+4. Model outputs are normalized to `[0, 1]` for the request and combined with social signals:
 
 | Signal | Weight | Meaning |
 |---|---:|---|
-| Content relevance | 0.40 | MIND TF-IDF/logistic-regression similarity to liked-post history |
-| Author affinity | 0.15 | Normalized recent interaction weight with the candidate's author |
+| Neural relevance | 0.55 | MIND text model click probability, normalized per request |
 | Followed author | 0.15 | Candidate author is followed by the requesting user |
 | Recency | 0.15 | 48-hour half-life |
 | Popularity | 0.15 | Logarithmic likes/views with dislikes subtracted, capped at 1 |
 
-Author affinity uses likes, comments, reposts, and views from the last 90 days; a view has one tenth the weight of a positive interaction. Normalizing by the user's total interaction weight incorporates their average engagement level without adding a term that is constant for every candidate. Users with no liked-post history or posts with no text use content relevance `0`, so cold-start ranking still works through the other signals. If the model artifact is missing or scoring fails, the service continues with social ranking only.
+If the model artifact is missing or scoring fails, or the user has no liked history, content relevance is `0` and ranking falls back to the social signals.
 
-## MIND Content Model
+## MIND Model
 
-The model uses the MIND title and abstract text. For each impression it builds four features:
+`model.py` defines a two-tower text network:
 
-- Mean similarity to the user's clicked-history centroid
-- Maximum similarity to the five most recent clicked items
-- Similarity to the latest clicked item
-- Logarithm of history size
+- Each news text is tokenized and embedded with a learned 64-dimensional embedding table, mean-pooled over tokens, then passed through a `Linear + ReLU` layer.
+- The user vector is the average encoding of up to 10 clicked/history items.
+- A small head scores `user * candidate` and sigmoid gives a click probability.
 
-`MINDlarge_train` fits the TF-IDF vectorizer and logistic regression. `MINDlarge_dev` is used for evaluation against a smoothed candidate-CTR popularity baseline.
-
-The compact artifact is at `artifacts/mind_content_model.joblib`; the MIND dataset itself is not included in Docker or Git. Metrics are written to `artifacts/mind_metrics.json`.
-
-Current evaluation with 48,938 training behaviors and 4,514 dev impressions:
-
-| Ranker | nDCG@10 | MRR@10 |
-|---|---:|---:|
-| Content model | 0.3563 | 0.3041 |
-| Cosine similarity | 0.3554 | 0.3035 |
-| Popularity | 0.3298 | 0.2705 |
-
-Retrain from the recommendation directory:
+`train.py` trains on `../../MIND dataset/MINDlarge_train` using title and abstract text and a fixed sample of 10,000 behaviors. It has no command-line options: edit the constants at the top if needed, then run it. It prints batch and epoch losses and writes the checkpoint (weights, vocabulary, config) to `artifacts/mind_recommender.pth`.
 
 ```bash
-uv run python train_mind.py \
-  --train-dir "../../MIND dataset/MINDlarge_train" \
-  --dev-dir "../../MIND dataset/MINDlarge_dev" \
-  --max-train-behaviors 50000 \
-  --train-stride 40 \
-  --max-dev-behaviors 5000 \
-  --dev-stride 75
+cd intelligence/recommendation
+uv run python train.py
 ```
 
-Set `--max-train-behaviors 0` to process all sampled rows. A different artifact path can be selected at runtime with `RECOMMENDATION_MODEL_PATH`.
+The MIND dataset itself is not included in Docker or Git. Override the artifact path at runtime with `RECOMMENDATION_MODEL_PATH`.
 
 ## Run
 
-Local, with `DB_*` variables configured:
+Local, with `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD` exported (`DB_HOST` defaults to `localhost`, `DB_PORT` to `5432`):
 
 ```bash
 uv sync
@@ -76,7 +58,7 @@ Docker:
 docker compose up --build recommendation
 ```
 
-The Docker image includes the trained artifact. The shared database connection uses `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`.
+The Docker image includes the trained artifact.
 
 ## Tests
 
@@ -84,8 +66,8 @@ The Docker image includes the trained artifact. The shared database connection u
 uv run python -m unittest discover -s tests -v
 ```
 
-Coverage includes ranking signals, cold start, candidate deduplication, author affinity, model artifact loading, training data parsing, MIND ranking metrics, pagination, API contract, and model-failure fallback.
+Coverage includes model encoding and checkpoint round-trip, MIND parsing and a tiny training run, scoring signals and normalization, pagination, API contract, and model-failure fallback.
 
 ## Limitations
 
-MIND is news click data and does not include Sarv follows, likes, or post age, so it is used only for content relevance. Social ranking remains deterministic. MIND-derived content similarity should eventually be complemented by a model trained on Sarv's own interaction logs once enough data exists.
+MIND is English news click data and does not include Sarv follows, likes, or post age, so the learned model is used only for content relevance. Social signals remain deterministic. The model should eventually be trained or fine-tuned on Sarv's own interaction data once enough exists.
