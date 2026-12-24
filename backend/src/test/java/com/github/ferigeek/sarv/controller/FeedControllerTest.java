@@ -34,6 +34,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -215,7 +216,7 @@ class FeedControllerTest {
             Pageable pageable = captor.getValue();
             assertThat(pageable.getPageNumber()).isZero();
             assertThat(pageable.getPageSize()).isEqualTo(20);
-            assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "createdAt"));
+            assertThat(pageable.getSort().isUnsorted()).isTrue();
         }
 
         @Test
@@ -234,13 +235,12 @@ class FeedControllerTest {
             Pageable pageable = captor.getValue();
             assertThat(pageable.getPageNumber()).isEqualTo(2);
             assertThat(pageable.getPageSize()).isEqualTo(5);
-            // default sort should still apply
-            assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "createdAt"));
+            assertThat(pageable.getSort().isUnsorted()).isTrue();
         }
 
         @Test
-        @DisplayName("should allow client sort override")
-        void shouldAllowSortOverride() throws Exception {
+        @DisplayName("should ignore client sort so pagination has one deterministic order")
+        void shouldIgnoreClientSort() throws Exception {
             when(feedService.getChronological(any(Pageable.class), eq("alice"))).thenReturn(Page.empty());
 
             mockMvc.perform(get("/api/feed/chronological")
@@ -250,7 +250,7 @@ class FeedControllerTest {
 
             org.mockito.ArgumentCaptor<Pageable> captor = org.mockito.ArgumentCaptor.forClass(Pageable.class);
             verify(feedService).getChronological(captor.capture(), eq("alice"));
-            assertThat(captor.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "createdAt"));
+            assertThat(captor.getValue().getSort().isUnsorted()).isTrue();
         }
 
         @Test
@@ -288,6 +288,97 @@ class FeedControllerTest {
             mockMvc.perform(delete("/api/feed/chronological")
                             .with(user(testUser("alice"))))
                     .andExpect(status().isMethodNotAllowed());
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /api/feed/following")
+    class GetFollowing {
+
+        @Test
+        @DisplayName("should return the authenticated user's followed feed with page metadata")
+        void shouldReturnFollowingFeed() throws Exception {
+            Page<PostResponse> page = new PageImpl<>(
+                    List.of(postResponse(1L, 7L, PostCategory.NORMAL, "hello", null, null, null)),
+                    PageRequest.of(0, 20),
+                    1);
+            when(feedService.getFollowing(any(Pageable.class), eq("alice"))).thenReturn(page);
+
+            mockMvc.perform(get("/api/feed/following")
+                            .with(user(testUser("alice"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].id").value(1))
+                    .andExpect(jsonPath("$.page.totalElements").value(1));
+        }
+
+        @Test
+        @DisplayName("should ignore client sort and cap ordering to the server query")
+        void shouldIgnoreSort() throws Exception {
+            when(feedService.getFollowing(any(Pageable.class), eq("alice")))
+                    .thenReturn(Page.empty());
+
+            mockMvc.perform(get("/api/feed/following")
+                            .param("sort", "id,asc")
+                            .with(user(testUser("alice"))))
+                    .andExpect(status().isOk());
+
+            org.mockito.ArgumentCaptor<Pageable> captor =
+                    org.mockito.ArgumentCaptor.forClass(Pageable.class);
+            verify(feedService).getFollowing(captor.capture(), eq("alice"));
+            assertThat(captor.getValue().getSort().isUnsorted()).isTrue();
+        }
+
+        @Test
+        @DisplayName("should require authentication")
+        void shouldRequireAuthentication() throws Exception {
+            mockMvc.perform(get("/api/feed/following"))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /api/feed/dwell")
+    class ReportDwell {
+
+        @Test
+        @DisplayName("should persist a session-scoped feed duration")
+        void shouldReportDwell() throws Exception {
+            UUID sessionId = UUID.randomUUID();
+
+            mockMvc.perform(post("/api/feed/dwell")
+                            .with(user(testUser("alice")))
+                            .header("X-Session-Id", sessionId.toString())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"durationMs":5000,"feedType":"following"}
+                                    """))
+                    .andExpect(status().isNoContent());
+
+            verify(feedService).reportDwell("alice", "following", 5000L, sessionId);
+        }
+
+        @Test
+        @DisplayName("should reject durations outside the supported range")
+        void shouldRejectInvalidDuration() throws Exception {
+            mockMvc.perform(post("/api/feed/dwell")
+                            .with(user(testUser("alice")))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"durationMs":0,"feedType":"following"}
+                                    """))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("should reject unsupported feed names")
+        void shouldRejectInvalidFeedType() throws Exception {
+            mockMvc.perform(post("/api/feed/dwell")
+                            .with(user(testUser("alice")))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"durationMs":1000,"feedType":"unknown"}
+                                    """))
+                    .andExpect(status().isBadRequest());
         }
     }
 

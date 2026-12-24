@@ -52,6 +52,17 @@ class MediaServiceTest {
     private User owner;
     private Media media;
 
+    private static byte[] png() {
+        return new byte[]{
+                (byte) 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a,
+                0x00, 0x00, 0x00, 0x0d
+        };
+    }
+
+    private static byte[] jpeg() {
+        return new byte[]{(byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) 0xe0, 0x00, 0x10};
+    }
+
     @BeforeEach
     void setUp() {
         owner = new User();
@@ -82,7 +93,7 @@ class MediaServiceTest {
         @Test
         @DisplayName("happy path: uploads and returns MediaResponse")
         void happyPath() throws Exception {
-            byte[] bytes = "filecontent".getBytes();
+            byte[] bytes = png();
             when(multipartFile.getBytes()).thenReturn(bytes);
             when(multipartFile.getContentType()).thenReturn("image/png");
             when(multipartFile.getOriginalFilename()).thenReturn("photo.png");
@@ -116,11 +127,11 @@ class MediaServiceTest {
         @Test
         @DisplayName("should default name to unknown when originalFilename null")
         void shouldDefaultNameWhenNull() throws Exception {
-            byte[] bytes = "abc".getBytes();
+            byte[] bytes = jpeg();
             when(multipartFile.getBytes()).thenReturn(bytes);
             when(multipartFile.getContentType()).thenReturn("image/jpeg");
             when(multipartFile.getOriginalFilename()).thenReturn(null);
-            StoredObject stored = new StoredObject("sha", "image/jpeg", 3, "sha");
+            StoredObject stored = new StoredObject("sha", "image/jpeg", bytes.length, "sha");
             when(objectStorageService.uploadObject(any(), any())).thenReturn(stored);
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
             when(mediaRepository.save(any(Media.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -133,32 +144,26 @@ class MediaServiceTest {
         }
 
         @Test
-        @DisplayName("should default mimeType to application/octet-stream when null")
-        void shouldDefaultMimeWhenNull() throws Exception {
-            byte[] bytes = "data".getBytes();
+        @DisplayName("should reject an upload without a content type")
+        void shouldRejectMissingMimeType() throws Exception {
+            byte[] bytes = png();
             when(multipartFile.getBytes()).thenReturn(bytes);
             when(multipartFile.getContentType()).thenReturn(null);
-            when(multipartFile.getOriginalFilename()).thenReturn("file.bin");
-            StoredObject stored = new StoredObject("sha", null, 4, "sha");
-            when(objectStorageService.uploadObject(eq(bytes), isNull())).thenReturn(stored);
-            when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
-            when(mediaRepository.save(any(Media.class))).thenAnswer(inv -> inv.getArgument(0));
 
-            mediaService.uploadMedia(multipartFile, "alice");
-
-            ArgumentCaptor<Media> captor = ArgumentCaptor.forClass(Media.class);
-            verify(mediaRepository).save(captor.capture());
-            assertThat(captor.getValue().getMimeType()).isEqualTo("application/octet-stream");
+            assertThat(assertThrows(IllegalArgumentException.class,
+                    () -> mediaService.uploadMedia(multipartFile, "alice")).getMessage())
+                    .contains("content type");
+            verifyNoInteractions(objectStorageService, mediaRepository);
         }
 
         @Test
         @DisplayName("should use stored.size and sha256, not file size directly")
         void shouldUseStoredValues() throws Exception {
-            byte[] bytes = "hello".getBytes();
+            byte[] bytes = png();
             when(multipartFile.getBytes()).thenReturn(bytes);
-            when(multipartFile.getContentType()).thenReturn("text/plain");
-            when(multipartFile.getOriginalFilename()).thenReturn("a.txt");
-            StoredObject stored = new StoredObject("key123", "text/plain", 999L, "sha999");
+            when(multipartFile.getContentType()).thenReturn("image/png");
+            when(multipartFile.getOriginalFilename()).thenReturn("a.png");
+            StoredObject stored = new StoredObject("key123", "image/png", 999L, "sha999");
             when(objectStorageService.uploadObject(any(), any())).thenReturn(stored);
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
             when(mediaRepository.save(any(Media.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -185,14 +190,12 @@ class MediaServiceTest {
         }
 
         @Test
-        @DisplayName("should throw UserNotFoundException when owner not found (after upload)")
+        @DisplayName("should throw UserNotFoundException before storing the file")
         void shouldThrowWhenOwnerNotFound() throws Exception {
-            byte[] bytes = "data".getBytes();
+            byte[] bytes = png();
             when(multipartFile.getBytes()).thenReturn(bytes);
             when(multipartFile.getContentType()).thenReturn("image/png");
             when(multipartFile.getOriginalFilename()).thenReturn("x.png");
-            StoredObject stored = new StoredObject("sha", "image/png", 4, "sha");
-            when(objectStorageService.uploadObject(any(), any())).thenReturn(stored);
             when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
             UserNotFoundException ex = assertThrows(UserNotFoundException.class,
@@ -200,17 +203,17 @@ class MediaServiceTest {
 
             assertThat(ex.getMessage()).contains("ghost");
             verify(mediaRepository, never()).save(any());
-            // upload already happened before user check (current behavior)
-            verify(objectStorageService).uploadObject(bytes, "image/png");
+            verifyNoInteractions(objectStorageService);
         }
 
         @Test
         @DisplayName("should propagate StorageException from objectStorageService upload")
         void shouldPropagateStorageException() throws Exception {
-            byte[] bytes = "data".getBytes();
+            byte[] bytes = png();
             when(multipartFile.getBytes()).thenReturn(bytes);
             when(multipartFile.getContentType()).thenReturn("image/png");
             when(multipartFile.getOriginalFilename()).thenReturn("x.png");
+            when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
             when(objectStorageService.uploadObject(any(), any())).thenThrow(new StorageException("store fail"));
 
             assertThrows(StorageException.class, () -> mediaService.uploadMedia(multipartFile, "alice"));
@@ -218,59 +221,61 @@ class MediaServiceTest {
         }
 
         @Test
-        @DisplayName("should handle empty file bytes")
-        void shouldHandleEmptyBytes() throws Exception {
-            byte[] bytes = new byte[0];
-            when(multipartFile.getBytes()).thenReturn(bytes);
-            when(multipartFile.getContentType()).thenReturn("application/octet-stream");
-            when(multipartFile.getOriginalFilename()).thenReturn("empty.bin");
-            StoredObject stored = new StoredObject("emptySha", "application/octet-stream", 0, "emptySha");
-            when(objectStorageService.uploadObject(eq(bytes), eq("application/octet-stream"))).thenReturn(stored);
-            when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
-            when(mediaRepository.save(any(Media.class))).thenAnswer(inv -> {
-                Media m = inv.getArgument(0);
-                m.setId(11L);
-                return m;
-            });
+        @DisplayName("should reject an empty file")
+        void shouldRejectEmptyBytes() throws Exception {
+            when(multipartFile.getBytes()).thenReturn(new byte[0]);
+            when(multipartFile.getContentType()).thenReturn("image/png");
+            when(multipartFile.getOriginalFilename()).thenReturn("empty.png");
 
-            MediaResponse res = mediaService.uploadMedia(multipartFile, "alice");
+            assertThrows(IllegalArgumentException.class,
+                    () -> mediaService.uploadMedia(multipartFile, "alice"));
+            verifyNoInteractions(objectStorageService, mediaRepository);
+        }
 
-            assertThat(res.getId()).isEqualTo(11L);
-            ArgumentCaptor<Media> captor = ArgumentCaptor.forClass(Media.class);
-            verify(mediaRepository).save(captor.capture());
-            assertThat(captor.getValue().getSize()).isZero();
+        @Test
+        @DisplayName("should reject content whose signature does not match its MIME type")
+        void shouldRejectMismatchedSignature() throws Exception {
+            when(multipartFile.getBytes()).thenReturn(jpeg());
+            when(multipartFile.getContentType()).thenReturn("image/png");
+            when(multipartFile.getOriginalFilename()).thenReturn("fake.png");
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> mediaService.uploadMedia(multipartFile, "alice"));
+            verifyNoInteractions(objectStorageService, mediaRepository);
         }
 
         @Test
         @DisplayName("should return existing media without insert when content already uploaded")
         void shouldDedupExistingContent() throws Exception {
-            byte[] bytes = "samecontent".getBytes();
+            byte[] bytes = png();
             when(multipartFile.getBytes()).thenReturn(bytes);
             when(multipartFile.getContentType()).thenReturn("image/png");
             when(multipartFile.getOriginalFilename()).thenReturn("copy.png");
             StoredObject stored = new StoredObject("dupSha", "image/png", bytes.length, "dupSha");
             when(objectStorageService.uploadObject(eq(bytes), eq("image/png"))).thenReturn(stored);
-            when(mediaRepository.findBySha256("dupSha")).thenReturn(Optional.of(media));
+            when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+            when(mediaRepository.findBySha256AndOwner("dupSha", owner))
+                    .thenReturn(Optional.of(media));
 
             MediaResponse res = mediaService.uploadMedia(multipartFile, "alice");
 
             assertThat(res.getId()).isEqualTo(10L);
             assertThat(res.getUrl()).isEqualTo("/api/media/10");
             verify(mediaRepository, never()).save(any(Media.class));
-            verify(userRepository, never()).findByUsername(anyString());
         }
 
         @Test
         @DisplayName("should return winner row when concurrent duplicate insert loses the race")
         void shouldRecoverFromRaceOnInsert() throws Exception {
-            byte[] bytes = "racecontent".getBytes();
+            byte[] bytes = png();
             when(multipartFile.getBytes()).thenReturn(bytes);
             when(multipartFile.getContentType()).thenReturn("image/png");
             when(multipartFile.getOriginalFilename()).thenReturn("race.png");
             StoredObject stored = new StoredObject("raceSha", "image/png", bytes.length, "raceSha");
             when(objectStorageService.uploadObject(eq(bytes), eq("image/png"))).thenReturn(stored);
-            when(mediaRepository.findBySha256("raceSha")).thenReturn(Optional.empty(), Optional.of(media));
             when(userRepository.findByUsername("alice")).thenReturn(Optional.of(owner));
+            when(mediaRepository.findBySha256AndOwner("raceSha", owner))
+                    .thenReturn(Optional.empty(), Optional.of(media));
             when(mediaRepository.save(any(Media.class)))
                     .thenThrow(new DataIntegrityViolationException("duplicate sha_256"));
 

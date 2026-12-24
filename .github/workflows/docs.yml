@@ -34,6 +34,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r docs/requirements.txt
 
+      - name: Install PlantUML
+        run: sudo apt-get update && sudo apt-get install -y plantuml graphviz
+
+      - name: Generate diagrams
+        run: plantuml -failfast2 -tsvg docs/docs/assets/*.puml
+
       - name: Build docs
         working-directory: docs
         run: mkdocs build

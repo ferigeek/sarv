@@ -41,7 +41,7 @@ theme:
   icon:
     repo: material/git
   favicon: assets/icons/icon_sarv_32.png
-  logo: assets/icons/icon_sarv_128.png
+  logo: assets/icons/icon_sarv.svg
 
 plugins:
   - search
@@ -61,12 +61,16 @@ plugins:
             - Backend: 5-Backend.md
             - Recommendation: 6-Recommendation.md
             - Frontend: 7-Frontend.md
+            - Analytics: 8-Analytics.md
+            - Feed Evaluation: 9-Feed-Evaluation.md
+            - Behavior Analytics: 10-Behavior-Analytics.md
+            - Topic Analysis: 11-Topic-Analysis.md
+            - Load Test Results: 12-Load-Test-Results.md
+            - Final Report: 13-Final-Report.md
         - locale: fa
           name: فارسی
           build: true
           default: false
-          theme:
-            direction: rtl
           nav:
             - خانه: index.md
             - پیشنهاده: 1-Proposal.md
@@ -76,6 +80,12 @@ plugins:
             - بک‌اند: 5-Backend.md
             - توصیه‌گر: 6-Recommendation.md
             - فرانت‌اند: 7-Frontend.md
+            - تحلیل‌ها: 8-Analytics.md
+            - مقایسه فیدها: 9-Feed-Evaluation.md
+            - تحلیل رفتار: 10-Behavior-Analytics.md
+            - تحلیل موضوع: 11-Topic-Analysis.md
+            - نتایج آزمون بار: 12-Load-Test-Results.md
+            - گزارش نهایی: 13-Final-Report.md
 
 
 extra:

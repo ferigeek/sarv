@@ -144,6 +144,42 @@ class PostControllerTest {
     }
 
     // ===================================================================
+    // GET /api/posts/{postId}/preview
+    // ===================================================================
+    @Nested
+    @DisplayName("GET /api/posts/{postId}/preview")
+    class GetPostPreview {
+
+        @Test
+        @DisplayName("should return a post without recording a view")
+        void shouldReturnPreview() throws Exception {
+            PostResponse response = postResponse(
+                    1L, 10L, PostCategory.NORMAL, "preview", null, null, null);
+            when(postService.getPostPreview(1L)).thenReturn(response);
+
+            mockMvc.perform(get("/api/posts/1/preview")
+                            .with(user(testUser("alice"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(1))
+                    .andExpect(jsonPath("$.content").value("preview"));
+
+            verify(postService).getPostPreview(1L);
+            verify(postService, org.mockito.Mockito.never())
+                    .getPost(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("should return 404 when the preview is unavailable")
+        void shouldReturnNotFound() throws Exception {
+            when(postService.getPostPreview(99L)).thenThrow(new PostNotFoundException(99L));
+
+            mockMvc.perform(get("/api/posts/99/preview")
+                            .with(user(testUser("alice"))))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    // ===================================================================
     // GET /api/posts/{postId}
     // ===================================================================
     @Nested
@@ -883,15 +919,15 @@ class PostControllerTest {
         }
 
         @Test
-        @DisplayName("should return 400 when content too short (<2)")
-        void shouldReturn400WhenContentTooShort() throws Exception {
+        @DisplayName("should accept a single character, matching post creation rules")
+        void shouldAcceptSingleCharacterContent() throws Exception {
             PostUpdateRequest req = new PostUpdateRequest("a", 1L);
 
             mockMvc.perform(put("/api/posts/1")
                             .with(user(testUser("alice")))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(json(req)))
-                    .andExpect(status().isBadRequest());
+                    .andExpect(status().isOk());
         }
 
         @Test

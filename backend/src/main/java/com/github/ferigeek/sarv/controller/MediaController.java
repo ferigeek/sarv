@@ -41,6 +41,8 @@ public class MediaController {
         Resource resource = mediaService.downloadMedia(mediaId);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(media.getMimeType()))
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Disposition", "inline")
                 .body(resource);
     }
 

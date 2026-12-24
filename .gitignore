@@ -47,8 +47,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -201,6 +201,12 @@ venv.bak/
 
 # mkdocs documentation
 /site
+
+# Generated documentation diagrams
+docs/docs/assets/*.svg
+docs/docs/assets/*.png
+docs/docs/assets/*.jpg
+docs/docs/assets/*.jpeg
 
 # mypy
 .mypy_cache/
@@ -384,3 +390,6 @@ http-client.private.env.json
 
 .idea
 .vscode
+
+# Local research datasets
+/MIND dataset/

@@ -8,9 +8,9 @@
 ---
 ## نمودار ER (ERD)
 
-![ERD](../assets/erd.png)
+![ERD](../assets/erd.svg)
 
-> **توجه:** سورس نمودار به‌صورت PlantUML در [`assets/erd.puml`](../assets/erd.puml) نگهداری می‌شود — بعد از هر تغییر اسکیما، `erd.png` را از آن بازتولید کنید.
+> **توجه:** سورس نمودار به‌صورت PlantUML در [`assets/erd.puml`](../assets/erd.puml) نگهداری می‌شود و فایل SVG هنگام انتشار مستندات به‌صورت خودکار تولید می‌شود.
 
 ---
 ## موجودیت‌های اصلی
@@ -90,7 +90,7 @@
 فیلدهای اضافه‌شده (در مهاجرت V4):
 
 - session_id (UUID) — کنش‌های یک نشست کاربری را گروه‌بندی می‌کند؛ بی‌رابطه با احراز هویت JWT. از هدر درخواست `X-Session-Id` پر می‌شود (بازدیدها و گزارش‌های dwell)؛ مقدار آن برای هر زبانه مرورگر توسط فرانت‌اند تولید می‌شود
-- metadata (JSONB) — اطلاعات اضافی خاص هر رویداد که ستون جداگانه نمی‌خواهد. قرارداد هر نوع رویداد: `REQUEST_FEED` ← `{feed_type}` و ردیف‌های dwell از نوع `VIEW_POST` ← `{duration_ms, source: DETAIL|FEED}` (ردیف‌های خام `VIEW_POST` بازدید هستند و متادیتا ندارند)
+- metadata (JSONB) — اطلاعات اضافی خاص هر رویداد که ستون جداگانه نمی‌خواهد. قرارداد هر نوع رویداد: `REQUEST_FEED` ← `{feed_type: chronological|following|recommended}`، ردیف‌های dwell از نوع `VIEW_POST` ← `{duration_ms, source: DETAIL|FEED}` و `FEED_DWELL` ← `{feed_type, duration_ms}`
 
 ---
 ## Enum ها
@@ -169,6 +169,14 @@ PostgreSQL به صورت خودکار ستون‌های کلید خارجی را
 - event_logs (session_id, created_at) — گروه‌بندی خط زمانی نشست‌ها (جفت‌کردن ردیف‌های بازدید با dwell و تجمیع‌های هر نشست)
 
 ---
+
+## پایگاه داده تحلیل داده (Analytics Database)
+
+علاوه بر پایگاه داده اصلی `sarv`، پایگاه داده جداگانه `sarv_analytics` حساب‌های داشبورد تحلیل داده را نگهداری می‌کند. این پایگاه داده با همان کاربر PostgreSQL در دسترس است و تنها یک جدول دارد:
+
+- `dashboard_users` — حساب‌های ورود داشبورد (`username`، `password_hash`، `is_active`، `created_at`، `last_login_at`) که از طریق ثبت‌نام/ورود JWT در API تحلیل داده مدیریت می‌شوند.
+
+کوئری‌های گزارش، `event_logs` و `users` را مستقیماً از `sarv` می‌خوانند؛ هیچ داده‌ای از پلتفرم در `sarv_analytics` کپی نمی‌شود.
 
 ## نکات
 

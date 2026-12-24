@@ -1,7 +1,7 @@
 # Sarv (سرو)
 
 <p align="center">
-  <img src="assets/icons/icon_sarv_256.png" alt="Sarv logo" width="128" />
+  <img src="assets/icons/icon_sarv.svg" alt="Sarv logo" width="128" />
 </p>
 
 <p align="center">
@@ -35,6 +35,103 @@ Analytics --> DB
 
 ---
 
-The full documentation, including architecture details, database design, and system workflows, is available on GitHub Pages:
+## Services
+
+| Service | Path | Description | Port |
+|---|---|---|---|
+| Core Backend | `backend/` | Users, auth, posts, reactions, follows, media, feed (Spring Boot) | `8080` |
+| Recommendation | `intelligence/recommendation/` | Feed ranking service (FastAPI) | `8000` |
+| Analytics API | `intelligence/analytics/analytics-api/` | Dashboard reports + JWT auth (FastAPI) | `8001` |
+| Analytics UI | `intelligence/analytics/analytics-ui/` | React analytics dashboard (light/dark/system theme) | `3002` |
+| Frontend | `frontend/` | User web client (React + TypeScript, light/dark/system themes) | `3000` |
+
+---
+
+The full documentation, including architecture details, database design, system workflows, and evaluation results, is available on GitHub Pages:
 
 https://ferigeek.github.io/sarv/
+
+### Evaluation and submission material
+
+- [Feed comparison](https://ferigeek.github.io/sarv/en/9-Feed-Evaluation/)
+- [Behavior analytics report](https://ferigeek.github.io/sarv/en/10-Behavior-Analytics/)
+- [Topic analysis](https://ferigeek.github.io/sarv/en/11-Topic-Analysis/)
+- [Load test results](https://ferigeek.github.io/sarv/en/12-Load-Test-Results/)
+- [Final report](https://ferigeek.github.io/sarv/en/13-Final-Report/)
+- [Postman collection](docs/docs/assets/postman/Sarv.postman_collection.json)
+
+---
+
+## Quick start
+
+### Prerequisites
+
+- Docker Engine with Docker Compose
+- At least 4 GB of available memory for the full stack
+
+Create a local environment file and replace every placeholder secret:
+
+```bash
+cp .env.example .env
+```
+
+`JWT_SECRET` must be a random value of at least 32 bytes. Keep `.env` out of
+version control.
+
+Start the complete stack:
+
+```bash
+docker compose up --build
+```
+
+Services become available at:
+
+| Service | URL |
+|---|---|
+| Web client | http://localhost:3000 |
+| Core backend / Swagger UI | http://localhost:8080/swagger-ui.html |
+| Recommendation service | http://localhost:8000/docs |
+| Analytics API | http://localhost:8001/docs |
+| Analytics dashboard | http://localhost:3002 |
+| Grafana | http://localhost:3001 |
+| Prometheus | http://localhost:9090 |
+
+The analytics dashboard allows creation of one administrator account; public
+registration closes after that account exists.
+
+### Tests
+
+```bash
+# Core backend (Docker required for Testcontainers)
+cd backend && ./mvnw test
+
+# Web client
+cd frontend && npm ci && npm test && npm run typecheck && npm run lint
+
+# Analytics API
+cd intelligence/analytics/analytics-api && uv sync --locked
+uv run --frozen python -m unittest discover -s tests -v
+
+# Analytics dashboard
+cd intelligence/analytics/analytics-ui && npm ci
+npm run lint && node --test && npm run build
+
+# Recommendation service
+cd intelligence/recommendation
+uv run python -m unittest discover -s tests -v
+```
+
+Load tests are documented in [`load_tests/README.md`](load_tests/README.md), and
+monitoring operation is documented in [`monitoring/README.md`](monitoring/README.md).
+The full-stack CI workflow also boots Compose and runs the live API and browser
+workflows against the real services.
+
+## Project layout
+
+- `backend/` — Spring Boot core API
+- `frontend/` — React web client
+- `intelligence/recommendation/` — Python feed-ranking service
+- `intelligence/analytics/` — FastAPI reports API and React dashboard
+- `monitoring/` — Prometheus, Grafana, exporters, and alert rules
+- `load_tests/` — Locust traffic scenarios and seeding
+- `docs/` — bilingual MkDocs documentation

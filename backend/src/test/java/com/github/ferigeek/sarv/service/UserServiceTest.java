@@ -490,6 +490,24 @@ class UserServiceTest {
         }
 
         @Test
+        @DisplayName("should reject a profile picture owned by another user")
+        void shouldRejectForeignProfilePicture() {
+            Media foreign = new Media();
+            foreign.setId(201L);
+            foreign.setOwner(createUser(2L, "other", "Other", Gender.MALE, null));
+            foreign.setSha256("foreign");
+            UserUpdateRequest request = new UserUpdateRequest(
+                    "Feri", "bio", "Tehran", 201L, Gender.MALE);
+            when(userRepository.findByUsername("ferigeek"))
+                    .thenReturn(Optional.of(baseUser));
+            when(mediaRepository.findById(201L)).thenReturn(Optional.of(foreign));
+
+            assertThrows(MediaNotFoundException.class,
+                    () -> userService.updateUser("ferigeek", request));
+            verify(userRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("should throw MediaNotFoundException when profilePictureId not found")
         void shouldThrowWhenMediaNotFound() {
             UserUpdateRequest req = new UserUpdateRequest("Name", "bio", "loc", 999L, Gender.MALE);

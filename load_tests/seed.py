@@ -1,11 +1,12 @@
-"""Seed pre-test users (and a small post pool) for Locust runs.
+"""Seed users, a follow graph, and posts for local load and evaluation runs.
 
-Idempotent: existing usernames fall back to login instead of failing.
+Idempotent users: existing usernames fall back to login instead of failing.
+Repeated runs add posts/follows, so reset the volume for a clean benchmark.
 
 Usage::
 
     uv run python seed.py --users 50
-    uv run python seed.py --users 200 --prefix lt- --base-url http://localhost:8080
+    uv run python seed.py --users 200 --posts-per-user 10 --follows-per-user 5
 """
 
 from __future__ import annotations
@@ -45,7 +46,9 @@ def _request(
         raise SystemExit(f"Cannot reach {url}: {e}")
 
 
-def register_or_login(base_url: str, username: str, password: str, gender: str) -> str | None:
+def register_or_login(
+    base_url: str, username: str, password: str, gender: str
+) -> tuple[str, int] | None:
     status, body = _request(
         "POST",
         f"{base_url}/api/auth/register",
@@ -60,20 +63,30 @@ def register_or_login(base_url: str, username: str, password: str, gender: str) 
     )
     if status == 200 and isinstance(body, dict) and body.get("token"):
         print(f"registered {username}")
-        return str(body["token"])
+        return str(body["token"]), int(body["id"])
     status, body = _request(
-        "POST", f"{base_url}/api/auth/login", {"username": username, "password": password}
+        "POST",
+        f"{base_url}/api/auth/login",
+        {"username": username, "password": password},
     )
     if status == 200 and isinstance(body, dict) and body.get("token"):
-        print(f"reused {username}")
-        return str(body["token"])
+        token = str(body["token"])
+        status, profile = _request("GET", f"{base_url}/api/users/me", token=token)
+        if status == 200 and isinstance(profile, dict) and profile.get("id"):
+            print(f"reused {username}")
+            return token, int(profile["id"])
     print(f"FAILED {username}: register/login -> {status} {body}")
     return None
 
 
-def seed_posts(base_url: str, tokens: list[str], rng: random.Random, per_user: int = 3) -> int:
+def seed_posts(
+    base_url: str,
+    users: list[tuple[str, int]],
+    rng: random.Random,
+    per_user: int = 10,
+) -> int:
     created = 0
-    for token in tokens[: min(len(tokens), 10)]:
+    for token, _ in users:
         for _ in range(per_user):
             status, _ = _request(
                 "POST",
@@ -92,13 +105,37 @@ def seed_posts(base_url: str, tokens: list[str], rng: random.Random, per_user: i
     return created
 
 
+def seed_follows(
+    base_url: str,
+    users: list[tuple[str, int]],
+    follows_per_user: int = 5,
+) -> int:
+    created = 0
+    count = len(users)
+    for index, (token, user_id) in enumerate(users):
+        for offset in range(1, follows_per_user + 1):
+            target_id = users[(index + offset) % count][1]
+            if target_id == user_id:
+                continue
+            status, _ = _request(
+                "POST",
+                f"{base_url}/api/users/{target_id}/followers",
+                token=token,
+            )
+            if status in (200, 201):
+                created += 1
+    return created
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed Sarv load-test users.")
+    parser = argparse.ArgumentParser(description="Seed Sarv load-test data.")
     parser.add_argument("--users", type=int, default=50)
     parser.add_argument("--prefix", default="lt-")
     parser.add_argument("--password", default=config.SEED_PASSWORD)
     parser.add_argument("--base-url", default=config.BASE_URL)
     parser.add_argument("--output", default=str(config.USERS_FILE))
+    parser.add_argument("--posts-per-user", type=int, default=10)
+    parser.add_argument("--follows-per-user", type=int, default=5)
     parser.add_argument("--seed-posts", dest="seed_posts", action="store_true", default=True)
     parser.add_argument("--no-seed-posts", dest="seed_posts", action="store_false")
     args = parser.parse_args()
@@ -106,18 +143,24 @@ def main() -> None:
     base_url = args.base_url.rstrip("/")
     rng = random.Random(42)
     rows: list[tuple[str, str]] = []
-    tokens: list[str] = []
+    users: list[tuple[str, int]] = []
 
     for i in range(args.users):
         username = f"{args.prefix}{i:04d}"
-        token = register_or_login(base_url, username, args.password, data.GENDERS[i % len(data.GENDERS)])
-        if token:
+        result = register_or_login(
+            base_url, username, args.password, data.GENDERS[i % len(data.GENDERS)]
+        )
+        if result:
+            token, user_id = result
             rows.append((username, args.password))
-            tokens.append(token)
+            users.append((token, user_id))
 
-    if args.seed_posts and tokens:
-        created = seed_posts(base_url, tokens, rng)
+    if args.seed_posts and users:
+        created = seed_posts(base_url, users, rng, args.posts_per_user)
         print(f"seeded {created} posts")
+    if args.follows_per_user > 0 and len(users) > 1:
+        created = seed_follows(base_url, users, args.follows_per_user)
+        print(f"seeded {created} follows")
 
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)

@@ -10,6 +10,9 @@ import com.github.ferigeek.sarv.dto.request.DwellSource;
 import com.github.ferigeek.sarv.exception.UserNotFoundException;
 import com.github.ferigeek.sarv.repository.EventLogRepository;
 import com.github.ferigeek.sarv.repository.UserRepository;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -19,18 +22,24 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class EventLogService {
 
     private final EventLogRepository eventLogRepository;
     private final UserRepository userRepository;
+    private final Counter persistedEvents;
+    private final Counter failedEvents;
 
     @Autowired
     public EventLogService(
             EventLogRepository eventLogRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            MeterRegistry meterRegistry) {
         this.eventLogRepository = eventLogRepository;
         this.userRepository = userRepository;
+        this.persistedEvents = meterRegistry.counter("sarv.event_log.persisted");
+        this.failedEvents = meterRegistry.counter("sarv.event_log.failed");
     }
 
     @Async
@@ -51,7 +60,7 @@ public class EventLogService {
         eventLog.setEventType(EventType.VIEW_POST);
         eventLog.setSessionId(sessionId);
 
-        eventLogRepository.save(eventLog);
+        persist(eventLog);
     }
 
     @Async
@@ -73,7 +82,7 @@ public class EventLogService {
         }
         eventLog.setMetadata(metadata);
 
-        eventLogRepository.save(eventLog);
+        persist(eventLog);
     }
 
     @Async
@@ -88,7 +97,26 @@ public class EventLogService {
         eventLog.setCreatedAt(OffsetDateTime.now());
         eventLog.setEventType(EventType.VIEW_PROFILE);
 
-        eventLogRepository.save(eventLog);
+        persist(eventLog);
+    }
+
+    @Async
+    public void logFeedDwell(String username, String feedType, long durationMs, UUID sessionId) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new UserNotFoundException(username));
+
+        EventLog eventLog = new EventLog();
+
+        eventLog.setUser(user);
+        eventLog.setCreatedAt(OffsetDateTime.now());
+        eventLog.setEventType(EventType.FEED_DWELL);
+        eventLog.setSessionId(sessionId);
+        eventLog.setMetadata(Map.of(
+                "feed_type", feedType,
+                "duration_ms", durationMs
+        ));
+
+        persist(eventLog);
     }
 
     @Async
@@ -104,7 +132,7 @@ public class EventLogService {
         Map<String, Object> metadata = Map.of("feed_type", feedType);
         eventLog.setMetadata(metadata);
 
-        eventLogRepository.save(eventLog);
+        persist(eventLog);
     }
 
     @Async
@@ -129,7 +157,7 @@ public class EventLogService {
                 throw new IllegalArgumentException("reactionType is invalid");
         }
 
-        eventLogRepository.save(eventLog);
+        persist(eventLog);
     }
 
     /*
@@ -144,7 +172,7 @@ public class EventLogService {
         eventLog.setCreatedAt(OffsetDateTime.now());
         eventLog.setEventType(isUnfollow ? EventType.UNFOLLOW_USER : EventType.FOLLOW_USER);
 
-        eventLogRepository.save(eventLog);
+        persist(eventLog);
     }
 
     @Async
@@ -158,7 +186,7 @@ public class EventLogService {
         eventLog.setEventType(EventType.LOGIN);
         eventLog.setCreatedAt(OffsetDateTime.now());
 
-        eventLogRepository.save(eventLog);
+        persist(eventLog);
     }
 
     @Async
@@ -172,7 +200,7 @@ public class EventLogService {
         eventLog.setEventType(EventType.REGISTER);
         eventLog.setCreatedAt(OffsetDateTime.now());
 
-        eventLogRepository.save(eventLog);
+        persist(eventLog);
     }
 
     @Async
@@ -193,6 +221,17 @@ public class EventLogService {
             case PostCategory.REPOST -> eventLog.setEventType(EventType.REPOST_POST);
         }
 
-        eventLogRepository.save(eventLog);
+        persist(eventLog);
+    }
+
+    private void persist(EventLog eventLog) {
+        try {
+            eventLogRepository.save(eventLog);
+            persistedEvents.increment();
+        } catch (RuntimeException ex) {
+            failedEvents.increment();
+            log.warn("Failed to persist {} event", eventLog.getEventType(), ex);
+            throw ex;
+        }
     }
 }

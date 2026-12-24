@@ -23,10 +23,12 @@ import org.springframework.data.domain.Pageable;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -42,6 +44,8 @@ class FeedServiceTest {
     private RecommendationClient recommendationClient;
     @Mock
     private EventLogService eventLogService;
+    @Mock
+    private FeedCacheService feedCacheService;
 
     @InjectMocks
     private FeedService feedService;
@@ -207,6 +211,25 @@ class FeedServiceTest {
             feedService.getChronological(pageable, "alice");
 
             verify(postRepository).findChronologicalFeed(pageable);
+            verify(feedCacheService).put("chronological:2:5", List.of(), 0);
+        }
+
+        @Test
+        @DisplayName("should hydrate ranked IDs from a cache hit and record fresh views")
+        void shouldUseCachedPage() {
+            Pageable pageable = PageRequest.of(1, 20);
+            Post p = post(3L, 10L, "cached", null, null, null, OffsetDateTime.now());
+            when(feedCacheService.get("chronological:1:20"))
+                    .thenReturn(Optional.of(new FeedCacheService.CachedFeed(List.of(3L), 100)));
+            when(postRepository.findAllByIdsFiltered(List.of(3L))).thenReturn(List.of(p));
+
+            Page<PostResponse> result = feedService.getChronological(pageable, "alice");
+
+            assertThat(result.getContent()).extracting(PostResponse::getId)
+                    .containsExactly(3L);
+            assertThat(result.getTotalElements()).isEqualTo(100);
+            verify(postRepository).incrementViewCounts(List.of(3L));
+            verify(postRepository, never()).findChronologicalFeed(any());
         }
 
         @Test
@@ -305,6 +328,78 @@ class FeedServiceTest {
             feedService.getChronological(pageable, null);
 
             verifyNoInteractions(eventLogService);
+        }
+    }
+
+    @Nested
+    @DisplayName("getFollowing")
+    class GetFollowing {
+
+        @Test
+        @DisplayName("should query by authenticated user ID and return only followed authors' posts")
+        void shouldReturnFollowingFeed() {
+            Pageable pageable = PageRequest.of(0, 20);
+            Post followed = post(1L, 10L, "followed", null, null, null, OffsetDateTime.now());
+            when(userRepository.findByUsername("owner")).thenReturn(java.util.Optional.of(owner));
+            when(postRepository.findFollowingFeed(1L, pageable))
+                    .thenReturn(new PageImpl<>(List.of(followed), pageable, 1));
+
+            Page<PostResponse> result = feedService.getFollowing(pageable, "owner");
+
+            assertThat(result.getContent()).extracting(PostResponse::getId)
+                    .containsExactly(1L);
+            verify(postRepository).incrementViewCounts(List.of(1L));
+            verify(eventLogService).logFeedRequest("owner", "following");
+        }
+
+        @Test
+        @DisplayName("should return an empty page without logging a missing user lookup as success")
+        void shouldReturnEmptyFollowingFeed() {
+            Pageable pageable = PageRequest.of(0, 20);
+            when(userRepository.findByUsername("owner")).thenReturn(java.util.Optional.of(owner));
+            when(postRepository.findFollowingFeed(1L, pageable))
+                    .thenReturn(Page.empty(pageable));
+
+            Page<PostResponse> result = feedService.getFollowing(pageable, "owner");
+
+            assertThat(result).isEmpty();
+            verify(eventLogService).logFeedRequest("owner", "following");
+        }
+
+        @Test
+        @DisplayName("should reject a missing authenticated user")
+        void shouldRejectMissingUser() {
+            when(userRepository.findByUsername("ghost")).thenReturn(java.util.Optional.empty());
+
+            assertThat(org.junit.jupiter.api.Assertions.assertThrows(
+                    com.github.ferigeek.sarv.exception.UserNotFoundException.class,
+                    () -> feedService.getFollowing(PageRequest.of(0, 20), "ghost")))
+                    .hasMessageContaining("ghost");
+        }
+    }
+
+    @Nested
+    @DisplayName("reportDwell")
+    class ReportDwell {
+
+        @Test
+        @DisplayName("should persist feed type, duration, and session")
+        void shouldReportFeedDwell() {
+            java.util.UUID sessionId = java.util.UUID.randomUUID();
+
+            feedService.reportDwell("owner", "following", 5000L, sessionId);
+
+            verify(eventLogService).logFeedDwell("owner", "following", 5000L, sessionId);
+        }
+
+        @Test
+        @DisplayName("should never fail the request when telemetry persistence fails")
+        void shouldSwallowDwellFailure() {
+            org.mockito.Mockito.doThrow(new RuntimeException("fail"))
+                    .when(eventLogService)
+                    .logFeedDwell(any(), any(), org.mockito.ArgumentMatchers.anyLong(), any());
+
+            feedService.reportDwell("owner", "recommended", 1000L, null);
         }
     }
 }

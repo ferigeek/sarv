@@ -12,7 +12,8 @@ COPY pyproject.toml uv.lock ./
 
 RUN uv sync --frozen --no-install-project
 
-COPY main.py candidate.py scoring.py database.py ./
+COPY main.py candidate.py scoring.py database.py content_model.py ./
+COPY artifacts/mind_content_model.joblib ./artifacts/
 
 RUN uv sync --frozen
 
@@ -30,8 +31,11 @@ COPY --from=build --chown=appuser:appuser /app/main.py /app/main.py
 COPY --from=build --chown=appuser:appuser /app/candidate.py /app/candidate.py
 COPY --from=build --chown=appuser:appuser /app/scoring.py /app/scoring.py
 COPY --from=build --chown=appuser:appuser /app/database.py /app/database.py
+COPY --from=build --chown=appuser:appuser /app/content_model.py /app/content_model.py
+COPY --from=build --chown=appuser:appuser /app/artifacts /app/artifacts
 
-ENV PATH="/app/.venv/bin:$PATH"
+ENV PATH="/app/.venv/bin:$PATH" \
+    RECOMMENDATION_MODEL_PATH="/app/artifacts/mind_content_model.joblib"
 
 USER appuser
 

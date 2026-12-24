@@ -87,6 +87,10 @@ public class UserService {
         } else {
             Media picture = mediaRepository.findById(userUpdateRequest.getProfilePictureId())
                     .orElseThrow(() -> new MediaNotFoundException(userUpdateRequest.getProfilePictureId()));
+            if (picture.getOwner() != null
+                    && !picture.getOwner().getId().equals(user.getId())) {
+                throw new MediaNotFoundException(userUpdateRequest.getProfilePictureId());
+            }
             user.setProfilePicture(picture);
         }
 

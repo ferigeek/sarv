@@ -1,5 +1,6 @@
 package com.github.ferigeek.sarv.controller;
 
+import com.github.ferigeek.sarv.dto.response.FollowStatusResponse;
 import com.github.ferigeek.sarv.dto.response.UserSummaryResponse;
 import com.github.ferigeek.sarv.entity.Media;
 import com.github.ferigeek.sarv.entity.User;
@@ -545,6 +546,30 @@ class FollowControllerTest {
         }
     }
 
+    @Nested
+    @DisplayName("GET /api/users/{userId}/followers/status")
+    class GetFollowStatus {
+
+        @Test
+        @DisplayName("should return the authenticated user's relationship state")
+        void shouldReturnStatus() throws Exception {
+            when(followService.getFollowStatus("alice", 2L))
+                    .thenReturn(new FollowStatusResponse(true));
+
+            mockMvc.perform(get("/api/users/2/followers/status")
+                            .with(user(testUser("alice"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.following").value(true));
+        }
+
+        @Test
+        @DisplayName("should require authentication")
+        void shouldRequireAuthentication() throws Exception {
+            mockMvc.perform(get("/api/users/2/followers/status"))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
     // ===================================================================
     // HTTP contract & security
     // ===================================================================
@@ -556,6 +581,7 @@ class FollowControllerTest {
         @DisplayName("should require authentication for all follow endpoints")
         void shouldRequireAuth() throws Exception {
             mockMvc.perform(get("/api/users/1/followers")).andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/users/1/followers/status")).andExpect(status().isForbidden());
             mockMvc.perform(get("/api/users/1/following")).andExpect(status().isForbidden());
             mockMvc.perform(post("/api/users/1/followers")).andExpect(status().isForbidden());
             mockMvc.perform(delete("/api/users/1/followers")).andExpect(status().isForbidden());

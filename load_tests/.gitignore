@@ -3,4 +3,5 @@ data/users.csv
 *.html
 *.csv
 !data/.gitkeep
+!results/*.csv
 locust.log

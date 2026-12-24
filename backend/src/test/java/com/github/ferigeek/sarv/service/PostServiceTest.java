@@ -53,6 +53,8 @@ class PostServiceTest {
     private MediaRepository mediaRepository;
     @Mock
     private EventLogService eventLogService;
+    @Mock
+    private FeedCacheService feedCacheService;
 
     @InjectMocks
     private PostService postService;
@@ -113,7 +115,7 @@ class PostServiceTest {
         @DisplayName("should increment viewCount, save and return mapped response")
         void shouldIncrementAndReturn() {
             basePost.setViewCount(0L);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(basePost));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
 
             PostResponse res = postService.getPost(100L, "owner");
@@ -133,7 +135,7 @@ class PostServiceTest {
         void shouldForwardSessionId() {
             basePost.setViewCount(0L);
             java.util.UUID sessionId = java.util.UUID.randomUUID();
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(basePost));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
 
             postService.getPost(100L, "owner", sessionId);
@@ -145,7 +147,7 @@ class PostServiceTest {
         @DisplayName("should still return post when view logging fails")
         void shouldReturnWhenLoggingFails() {
             basePost.setViewCount(0L);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(basePost));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
             doThrow(new RuntimeException("log fail")).when(eventLogService).logPostView(eq("owner"), any(Post.class), isNull());
 
@@ -158,7 +160,7 @@ class PostServiceTest {
         @DisplayName("should skip logging when username is null")
         void shouldSkipLoggingWhenAnonymous() {
             basePost.setViewCount(0L);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(basePost));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
 
             PostResponse res = postService.getPost(100L, null);
@@ -171,7 +173,7 @@ class PostServiceTest {
         @DisplayName("should increment from existing viewCount")
         void shouldIncrementFromExisting() {
             basePost.setViewCount(5L);
-            when(postRepository.findById(1L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(1L)).thenReturn(Optional.of(basePost));
             when(postRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             PostResponse res = postService.getPost(1L, "owner");
@@ -183,7 +185,7 @@ class PostServiceTest {
         @DisplayName("should treat null viewCount as zero")
         void shouldHandleNullViewCount() {
             basePost.setViewCount(null);
-            when(postRepository.findById(1L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(1L)).thenReturn(Optional.of(basePost));
             when(postRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             PostResponse res = postService.getPost(1L, "owner");
@@ -194,7 +196,7 @@ class PostServiceTest {
         @Test
         @DisplayName("should throw PostNotFoundException when not found")
         void shouldThrowWhenNotFound() {
-            when(postRepository.findById(99L)).thenReturn(Optional.empty());
+            when(postRepository.findVisibleByIdForUpdate(99L)).thenReturn(Optional.empty());
 
             PostNotFoundException ex = assertThrows(PostNotFoundException.class, () -> postService.getPost(99L, "owner"));
 
@@ -213,7 +215,7 @@ class PostServiceTest {
             basePost.setMedia(media);
             basePost.setParent(parent);
             basePost.setRepostOf(repost);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(basePost));
             when(postRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             PostResponse res = postService.getPost(100L, "owner");
@@ -229,7 +231,7 @@ class PostServiceTest {
             basePost.setMedia(null);
             basePost.setParent(null);
             basePost.setRepostOf(null);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(basePost));
             when(postRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             PostResponse res = postService.getPost(100L, "owner");
@@ -251,7 +253,7 @@ class PostServiceTest {
         @DisplayName("should log dwell with duration, session and source without touching viewCount")
         void shouldLogDwell() {
             java.util.UUID sessionId = java.util.UUID.randomUUID();
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(basePost));
 
             postService.reportPostDwell(100L, "owner", 5000L, sessionId,
                     com.github.ferigeek.sarv.dto.request.DwellSource.DETAIL);
@@ -264,7 +266,7 @@ class PostServiceTest {
         @Test
         @DisplayName("should throw PostNotFoundException when post does not exist")
         void shouldThrowWhenNotFound() {
-            when(postRepository.findById(99L)).thenReturn(Optional.empty());
+            when(postRepository.findByIdAndDeletedAtIsNull(99L)).thenReturn(Optional.empty());
 
             assertThrows(PostNotFoundException.class,
                     () -> postService.reportPostDwell(99L, "owner", 1000L, null, null));
@@ -275,7 +277,7 @@ class PostServiceTest {
         @Test
         @DisplayName("should not fail when dwell logging fails")
         void shouldSwallowLoggingFailure() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(basePost));
             doThrow(new RuntimeException("log fail")).when(eventLogService)
                     .logPostDwell(eq("owner"), any(Post.class), eq(1000L), isNull(), isNull());
 
@@ -326,8 +328,8 @@ class PostServiceTest {
             Post parent = new Post(); parent.setId(200L); parent.setUser(owner); parent.setPostCategory(PostCategory.NORMAL);
             Post repost = new Post(); repost.setId(300L); repost.setUser(owner); repost.setPostCategory(PostCategory.NORMAL);
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
-            when(postRepository.findById(200L)).thenReturn(Optional.of(parent));
-            when(postRepository.findById(300L)).thenReturn(Optional.of(repost));
+            when(postRepository.findVisibleByIdForUpdate(200L)).thenReturn(Optional.of(parent));
+            when(postRepository.findVisibleByIdForUpdate(300L)).thenReturn(Optional.of(repost));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> {
                 Post p = inv.getArgument(0);
                 p.setId(9L);
@@ -445,7 +447,7 @@ class PostServiceTest {
         void commentHappy() {
             Post parent = new Post(); parent.setId(200L); parent.setUser(owner); parent.setPostCategory(PostCategory.NORMAL);
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
-            when(postRepository.findById(200L)).thenReturn(Optional.of(parent));
+            when(postRepository.findVisibleByIdForUpdate(200L)).thenReturn(Optional.of(parent));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> { Post p=inv.getArgument(0); p.setId(2L); return p; });
 
             PostRequest r = req(PostCategory.COMMENT, "reply", null, 200L, null);
@@ -480,8 +482,8 @@ class PostServiceTest {
             Post parent = new Post(); parent.setId(200L); parent.setUser(owner); parent.setPostCategory(PostCategory.NORMAL);
             Post repost = new Post(); repost.setId(300L); repost.setUser(owner); repost.setPostCategory(PostCategory.NORMAL);
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
-            when(postRepository.findById(200L)).thenReturn(Optional.of(parent));
-            when(postRepository.findById(300L)).thenReturn(Optional.of(repost));
+            when(postRepository.findVisibleByIdForUpdate(200L)).thenReturn(Optional.of(parent));
+            when(postRepository.findVisibleByIdForUpdate(300L)).thenReturn(Optional.of(repost));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> { Post p=inv.getArgument(0); p.setId(2L); return p; });
 
             PostRequest r = req(PostCategory.COMMENT, "hello", null, 200L, 300L);
@@ -497,7 +499,7 @@ class PostServiceTest {
         void quoteHappy() {
             Post repost = new Post(); repost.setId(300L); repost.setUser(owner); repost.setPostCategory(PostCategory.NORMAL);
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
-            when(postRepository.findById(300L)).thenReturn(Optional.of(repost));
+            when(postRepository.findVisibleByIdForUpdate(300L)).thenReturn(Optional.of(repost));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> { Post p=inv.getArgument(0); p.setId(3L); return p; });
 
             PostRequest r = req(PostCategory.QUOTE, "quote text", null, null, 300L);
@@ -540,7 +542,7 @@ class PostServiceTest {
         void repostHappy() {
             Post repost = new Post(); repost.setId(300L); repost.setUser(owner); repost.setPostCategory(PostCategory.NORMAL);
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
-            when(postRepository.findById(300L)).thenReturn(Optional.of(repost));
+            when(postRepository.findVisibleByIdForUpdate(300L)).thenReturn(Optional.of(repost));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> { Post p=inv.getArgument(0); p.setId(4L); return p; });
 
             PostRequest r = req(PostCategory.REPOST, null, null, null, 300L);
@@ -555,7 +557,7 @@ class PostServiceTest {
         void repostAllowsBlankContent() {
             Post repost = new Post(); repost.setId(300L); repost.setUser(owner); repost.setPostCategory(PostCategory.NORMAL);
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
-            when(postRepository.findById(300L)).thenReturn(Optional.of(repost));
+            when(postRepository.findVisibleByIdForUpdate(300L)).thenReturn(Optional.of(repost));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> { Post p=inv.getArgument(0); p.setId(4L); return p; });
 
             PostRequest r = req(PostCategory.REPOST, "   ", null, null, 300L);
@@ -621,10 +623,23 @@ class PostServiceTest {
         }
 
         @Test
+        @DisplayName("should reject media owned by another user")
+        void shouldRejectForeignMedia() {
+            media.setOwner(otherUser);
+            when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
+            when(mediaRepository.findById(10L)).thenReturn(Optional.of(media));
+
+            PostRequest request = req(PostCategory.NORMAL, null, 10L, null, null);
+            assertThrows(MediaNotFoundException.class,
+                    () -> postService.createPost(request, "owner"));
+            verify(postRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("should throw PostNotFoundException when parent not found")
         void shouldThrowWhenParentNotFound() {
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
-            when(postRepository.findById(999L)).thenReturn(Optional.empty());
+            when(postRepository.findVisibleByIdForUpdate(999L)).thenReturn(Optional.empty());
 
             PostRequest r = req(PostCategory.COMMENT, "hello", null, 999L, null);
             assertThrows(PostNotFoundException.class, () -> postService.createPost(r, "owner"));
@@ -634,7 +649,7 @@ class PostServiceTest {
         @DisplayName("should throw PostNotFoundException when repost not found")
         void shouldThrowWhenRepostNotFound() {
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
-            when(postRepository.findById(999L)).thenReturn(Optional.empty());
+            when(postRepository.findVisibleByIdForUpdate(999L)).thenReturn(Optional.empty());
 
             PostRequest r = req(PostCategory.REPOST, null, null, null, 999L);
             assertThrows(PostNotFoundException.class, () -> postService.createPost(r, "owner"));
@@ -646,7 +661,7 @@ class PostServiceTest {
             Post parent = new Post(); parent.setId(200L); parent.setUser(owner); parent.setPostCategory(PostCategory.NORMAL);
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
             when(mediaRepository.findById(10L)).thenReturn(Optional.of(media));
-            when(postRepository.findById(200L)).thenReturn(Optional.of(parent));
+            when(postRepository.findVisibleByIdForUpdate(200L)).thenReturn(Optional.of(parent));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> { Post p=inv.getArgument(0); p.setId(5L); return p; });
 
             PostRequest r = req(PostCategory.COMMENT, null, 10L, 200L, null);
@@ -680,7 +695,7 @@ class PostServiceTest {
             // owner is different instance but same id -> should succeed after fix (id equality)
             User requester = new User(); requester.setId(1L); requester.setUsername("owner");
 
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(requester));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -691,13 +706,13 @@ class PostServiceTest {
             Post saved = captor.getValue();
             assertThat(saved.getDeletedAt()).isNotNull();
             assertThat(saved.getDeletedAt()).isAfter(OffsetDateTime.now().minusSeconds(5));
-            assertThat(saved.getUser()).isNull();
+            assertThat(saved.getUser()).isSameAs(postUser);
         }
 
         @Test
         @DisplayName("should throw PostNotFoundException when post not found")
         void shouldThrowWhenPostNotFound() {
-            when(postRepository.findById(99L)).thenReturn(Optional.empty());
+            when(postRepository.findVisibleByIdForUpdate(99L)).thenReturn(Optional.empty());
 
             assertThrows(PostNotFoundException.class, () -> postService.deletePost(99L, "owner"));
         }
@@ -705,7 +720,7 @@ class PostServiceTest {
         @Test
         @DisplayName("should throw UserNotFoundException when user not found")
         void shouldThrowWhenUserNotFound() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(basePost));
             when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
             assertThrows(UserNotFoundException.class, () -> postService.deletePost(100L, "ghost"));
@@ -717,7 +732,7 @@ class PostServiceTest {
             Post post = new Post();
             post.setId(100L);
             post.setUser(owner); // id 1
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("other")).thenReturn(Optional.of(otherUser)); // id 2
 
             UnAuthorizedUpdateException ex = assertThrows(UnAuthorizedUpdateException.class, () -> postService.deletePost(100L, "other"));
@@ -728,7 +743,7 @@ class PostServiceTest {
         @Test
         @DisplayName("should not call save when not owner")
         void shouldNotSaveWhenNotOwner() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(basePost));
             when(userRepository.findByUsername("other")).thenReturn(Optional.of(otherUser));
 
             assertThrows(UnAuthorizedUpdateException.class, () -> postService.deletePost(100L, "other"));
@@ -754,7 +769,7 @@ class PostServiceTest {
             post.setContent("old");
             post.setCreatedAt(OffsetDateTime.now());
             post.setViewCount(1L);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -778,7 +793,7 @@ class PostServiceTest {
             post.setContent("old");
             post.setPostCategory(PostCategory.NORMAL);
             post.setCreatedAt(OffsetDateTime.now());
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
             when(mediaRepository.findById(10L)).thenReturn(Optional.of(media));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -798,7 +813,7 @@ class PostServiceTest {
             post.setUser(owner);
             post.setPostCategory(PostCategory.NORMAL);
             post.setCreatedAt(OffsetDateTime.now());
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
             when(mediaRepository.findById(10L)).thenReturn(Optional.of(media));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -818,7 +833,7 @@ class PostServiceTest {
             post.setUser(owner);
             post.setContent("old");
             post.setMedia(media);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
             when(mediaRepository.findById(10L)).thenReturn(Optional.of(media));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -840,7 +855,7 @@ class PostServiceTest {
             post.setUser(owner);
             post.setMedia(media);
             post.setContent("old");
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -855,7 +870,7 @@ class PostServiceTest {
         @Test
         @DisplayName("should throw PostNotFoundException when post not found")
         void shouldThrowWhenPostNotFound() {
-            when(postRepository.findById(99L)).thenReturn(Optional.empty());
+            when(postRepository.findVisibleByIdForUpdate(99L)).thenReturn(Optional.empty());
 
             PostUpdateRequest req = new PostUpdateRequest("hello", null);
             assertThrows(PostNotFoundException.class, () -> postService.updatePost(99L, req, "owner"));
@@ -864,7 +879,7 @@ class PostServiceTest {
         @Test
         @DisplayName("should throw UserNotFoundException when user not found")
         void shouldThrowWhenUserNotFound() {
-            when(postRepository.findById(100L)).thenReturn(Optional.of(basePost));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(basePost));
             when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
 
             PostUpdateRequest req = new PostUpdateRequest("hello", null);
@@ -877,7 +892,7 @@ class PostServiceTest {
             Post post = new Post();
             post.setId(100L);
             post.setUser(owner); // id 1
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             // otherUser id 2, different instance with same id would still fail if different id
             when(userRepository.findByUsername("other")).thenReturn(Optional.of(otherUser));
 
@@ -898,7 +913,7 @@ class PostServiceTest {
             User postUser = new User(); postUser.setId(1L);
             post.setUser(postUser);
             User requester = new User(); requester.setId(1L); requester.setUsername("owner");
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(requester));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -914,7 +929,7 @@ class PostServiceTest {
             Post post = new Post();
             post.setId(100L);
             post.setUser(owner);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
 
             PostUpdateRequest r1 = new PostUpdateRequest(null, null);
@@ -933,7 +948,7 @@ class PostServiceTest {
             Post post = new Post();
             post.setId(100L);
             post.setUser(owner);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
             when(mediaRepository.findById(999L)).thenReturn(Optional.empty());
 
@@ -947,7 +962,7 @@ class PostServiceTest {
             Post post = new Post();
             post.setId(100L);
             post.setUser(owner);
-            when(postRepository.findById(100L)).thenReturn(Optional.of(post));
+            when(postRepository.findVisibleByIdForUpdate(100L)).thenReturn(Optional.of(post));
             when(userRepository.findByUsername("owner")).thenReturn(Optional.of(owner));
             when(mediaRepository.findById(10L)).thenReturn(Optional.of(media));
             when(postRepository.save(any(Post.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -1085,13 +1100,13 @@ class PostServiceTest {
         @DisplayName("should delegate to repository with same postId and pageable")
         void shouldDelegateWithSameArgs() {
             Pageable pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt"));
-            when(postRepository.existsById(100L)).thenReturn(true);
+            when(postRepository.existsByIdAndDeletedAtIsNull(100L)).thenReturn(true);
             when(postRepository.findCommentsByParentId(100L, pageable))
                     .thenReturn(Page.empty(pageable));
 
             postService.getPostComments(100L, pageable);
 
-            verify(postRepository).existsById(100L);
+            verify(postRepository).existsByIdAndDeletedAtIsNull(100L);
             verify(postRepository).findCommentsByParentId(100L, pageable);
         }
 
@@ -1107,7 +1122,7 @@ class PostServiceTest {
             Post c1 = comment(200L, parent, otherUser, "first");
             Post c2 = comment(201L, parent, owner, "second");
             Pageable pageable = PageRequest.of(0, 10);
-            when(postRepository.existsById(100L)).thenReturn(true);
+            when(postRepository.existsByIdAndDeletedAtIsNull(100L)).thenReturn(true);
             when(postRepository.findCommentsByParentId(100L, pageable))
                     .thenReturn(new PageImpl<>(List.of(c1, c2), pageable, 2));
 
@@ -1123,7 +1138,7 @@ class PostServiceTest {
         @Test
         @DisplayName("should throw PostNotFoundException when parent post does not exist")
         void shouldThrowWhenParentNotFound() {
-            when(postRepository.existsById(99L)).thenReturn(false);
+            when(postRepository.existsByIdAndDeletedAtIsNull(99L)).thenReturn(false);
 
             PostNotFoundException ex = assertThrows(PostNotFoundException.class,
                     () -> postService.getPostComments(99L, PageRequest.of(0, 10)));
@@ -1140,7 +1155,7 @@ class PostServiceTest {
             parent.setUser(owner);
             Post c = comment(200L, parent, owner, "hello");
             Pageable pageable = PageRequest.of(1, 2, Sort.by(Sort.Direction.DESC, "createdAt"));
-            when(postRepository.existsById(100L)).thenReturn(true);
+            when(postRepository.existsByIdAndDeletedAtIsNull(100L)).thenReturn(true);
             when(postRepository.findCommentsByParentId(100L, pageable))
                     .thenReturn(new PageImpl<>(List.of(c), pageable, 5));
 
@@ -1156,7 +1171,7 @@ class PostServiceTest {
         @DisplayName("should return empty page when post has no comments")
         void shouldReturnEmpty() {
             Pageable pageable = PageRequest.of(0, 10);
-            when(postRepository.existsById(100L)).thenReturn(true);
+            when(postRepository.existsByIdAndDeletedAtIsNull(100L)).thenReturn(true);
             when(postRepository.findCommentsByParentId(100L, pageable))
                     .thenReturn(Page.empty(pageable));
 

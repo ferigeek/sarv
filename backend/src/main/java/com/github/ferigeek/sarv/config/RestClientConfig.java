@@ -13,6 +13,17 @@ public class RestClientConfig {
     public RestClient recommendationRestClient(
             @Value("${recommendation.base-url:http://recommendation:8000}") String baseUrl,
             @Value("${recommendation.timeout-ms:1500}") int timeoutMs) {
+        return buildRestClient(baseUrl, timeoutMs);
+    }
+
+    @Bean
+    public RestClient analyticsRestClient(
+            @Value("${analytics.base-url:http://analytics_api:8001}") String baseUrl,
+            @Value("${analytics.timeout-ms:2000}") int timeoutMs) {
+        return buildRestClient(baseUrl, timeoutMs);
+    }
+
+    private RestClient buildRestClient(String baseUrl, int timeoutMs) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(timeoutMs);
         factory.setReadTimeout(timeoutMs);

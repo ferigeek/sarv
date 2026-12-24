@@ -13,5 +13,6 @@ public enum EventType {
     REQUEST_FEED,
     LOGIN,
     REGISTER,
-    QUOTE_POST
+    QUOTE_POST,
+    FEED_DWELL
 }

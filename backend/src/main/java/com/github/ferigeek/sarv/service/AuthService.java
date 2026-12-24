@@ -5,6 +5,7 @@ import com.github.ferigeek.sarv.dto.request.UserRegisterRequest;
 import com.github.ferigeek.sarv.dto.response.UserLoginResponse;
 import com.github.ferigeek.sarv.dto.response.UserRegisterResponse;
 import com.github.ferigeek.sarv.entity.User;
+import com.github.ferigeek.sarv.exception.EmailAlreadyExistsException;
 import com.github.ferigeek.sarv.exception.UsernameAlreadyExistsException;
 import com.github.ferigeek.sarv.repository.UserRepository;
 import com.github.ferigeek.sarv.security.JwtUtil;
@@ -17,6 +18,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 
@@ -69,6 +71,7 @@ public class AuthService {
         }
     }
 
+    @Transactional
     public UserRegisterResponse register(UserRegisterRequest userRegisterRequest) {
         if (!userRegisterRequest.getPassword().equals(userRegisterRequest.getConfirmPassword())) {
             log.warn("Rejected registration with mismatched passwords username={}", userRegisterRequest.getUsername());
@@ -78,6 +81,11 @@ public class AuthService {
         if (userRepository.existsByUsername(userRegisterRequest.getUsername())) {
             log.warn("Rejected registration with existing username={}", userRegisterRequest.getUsername());
             throw new UsernameAlreadyExistsException();
+        }
+
+        if (userRepository.existsByEmail(userRegisterRequest.getEmail())) {
+            log.warn("Rejected registration with existing email={}", userRegisterRequest.getEmail());
+            throw new EmailAlreadyExistsException();
         }
 
         User user = new User();
@@ -109,7 +117,7 @@ public class AuthService {
 
     private void logLoginSafely(String username) {
         try {
-            eventLogService.logLogin(username);
+            AfterCommit.run(() -> eventLogService.logLogin(username));
         } catch (Exception e) {
             log.warn("Failed to log login event username={}", username, e);
         }
@@ -117,7 +125,7 @@ public class AuthService {
 
     private void logRegisterSafely(String username) {
         try {
-            eventLogService.logRegister(username);
+            AfterCommit.run(() -> eventLogService.logRegister(username));
         } catch (Exception e) {
             log.warn("Failed to log register event username={}", username, e);
         }

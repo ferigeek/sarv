@@ -1,0 +1,89 @@
+name: Full Stack
+
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'intelligence/**'
+      - 'docker/**'
+      - 'monitoring/**'
+      - 'docker-compose.yaml'
+      - '.env.example'
+      - '.github/workflows/stack.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'intelligence/**'
+      - 'docker/**'
+      - 'monitoring/**'
+      - 'docker-compose.yaml'
+      - '.env.example'
+      - '.github/workflows/stack.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-stack:
+    name: Compose and live browser workflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=ci-database-password/' .env
+          sed -i 's/^JWT_SECRET=.*/JWT_SECRET=ci-only-jwt-secret-that-is-at-least-32-bytes/' .env
+          sed -i 's/^ANALYTICS_SECRET_KEY=.*/ANALYTICS_SECRET_KEY=ci-only-analytics-secret/' .env
+
+      - name: Build and start stack
+        run: docker compose up --build -d
+
+      - name: Wait for application health
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:8080/actuator/health \
+              && curl --fail --silent http://localhost:8000/health \
+              && curl --fail --silent http://localhost:8001/health \
+              && curl --fail --silent http://localhost:3000/health; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose ps
+          docker compose logs --tail=200
+          exit 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install browser test dependencies
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run live API and browser tests
+        working-directory: frontend
+        env:
+          SARV_LIVE_BASE_URL: http://localhost:8080
+          SARV_WEB_URL: http://localhost:3000
+        run: npx playwright test -c playwright.live.config.ts
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --tail=200
+
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v

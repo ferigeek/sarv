@@ -6,42 +6,34 @@ participant "Core Backend\n(Java)" as Backend
 database "PostgreSQL" as DB
 participant "Recommendation Service\n(Python)" as Recommendation
 
-User -> Backend: Request Smart Feed
+User -> Backend: GET /api/feed/recommended
 activate Backend
 
-Backend -> DB: Fetch Recent Candidate Posts
+Backend -> Recommendation: GET /feed?user_id&page&size
+activate Recommendation
+Recommendation -> DB: Read candidates, reactions, follows, and behavior history
 activate DB
-DB --> Backend: Raw Post IDs
+DB --> Recommendation: Ranking inputs
 deactivate DB
+note over Recommendation: Score candidates with the content model and social signals
+Recommendation --> Backend: Ranked post IDs and total
+deactivate Recommendation
 
-alt Recommendation Service Available
-
-    Backend -> Recommendation: Send User Context and Post IDs
-    activate Recommendation
-
-    note over Recommendation: Rank posts based on user interests
-
-    Recommendation --> Backend: Ranked Post IDs
-    deactivate Recommendation
-
-else Recommendation Service Unavailable (Graceful Degradation)
-
-    note over Backend: Switch to chronological feed
-
-    Backend -> DB: Fetch Posts by Creation Time
+alt Recommendation available with candidates
+    Backend -> DB: Hydrate visible posts by ranked IDs
     activate DB
-    DB --> Backend: Chronological Post List
+    DB --> Backend: Full post records
     deactivate DB
-
+    Backend -> DB: Increment view counters and queue events
+else Empty result, timeout, or recommendation failure
+    note over Backend: Graceful degradation
+    Backend -> DB: Fetch the chronological page
+    activate DB
+    DB --> Backend: Chronological posts
+    deactivate DB
 end
 
-Backend -> DB: Fetch Complete Post Data (Hydration)
-activate DB
-DB --> Backend: Full Post Objects
-deactivate DB
-
-Backend --> User: Return Final Feed
-
+Backend --> User: Paginated feed
 deactivate Backend
 
 @enduml

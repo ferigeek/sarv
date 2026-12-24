@@ -41,6 +41,8 @@ class FollowServiceTest {
     private FollowRepository followRepository;
     @Mock
     private EventLogService eventLogService;
+    @Mock
+    private FeedCacheService feedCacheService;
 
     @InjectMocks
     private FollowService followService;
@@ -94,6 +96,44 @@ class FollowServiceTest {
         f.setFollowed(followed);
         f.setCreatedAt(OffsetDateTime.now());
         return f;
+    }
+
+    @Nested
+    @DisplayName("getFollowStatus")
+    class GetFollowStatus {
+
+        @Test
+        @DisplayName("should report an existing relationship")
+        void shouldReportFollowing() {
+            when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+            when(userRepository.findById(2L)).thenReturn(Optional.of(bob));
+            when(followRepository.findByFollowerAndFollowed(alice, bob))
+                    .thenReturn(Optional.of(follow(alice, bob)));
+
+            assertThat(followService.getFollowStatus("alice", 2L).following()).isTrue();
+        }
+
+        @Test
+        @DisplayName("should report a missing relationship")
+        void shouldReportNotFollowing() {
+            when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+            when(userRepository.findById(2L)).thenReturn(Optional.of(bob));
+            when(followRepository.findByFollowerAndFollowed(alice, bob))
+                    .thenReturn(Optional.empty());
+
+            assertThat(followService.getFollowStatus("alice", 2L).following()).isFalse();
+        }
+
+        @Test
+        @DisplayName("should reject unknown targets")
+        void shouldRejectUnknownTarget() {
+            when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+            when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+            assertThat(assertThrows(UserNotFoundException.class,
+                    () -> followService.getFollowStatus("alice", 99L)).getMessage())
+                    .contains("99");
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -326,6 +366,7 @@ class FollowServiceTest {
             assertThat(saved.getCreatedAt()).isNotNull();
             assertThat(saved.getCreatedAt()).isAfter(OffsetDateTime.now().minusSeconds(5));
             assertThat(saved.getCreatedAt()).isBefore(OffsetDateTime.now().plusSeconds(1));
+            verify(feedCacheService).invalidate();
             verify(eventLogService).logFollow(eq(alice), eq(bob), eq(false));
         }
 
@@ -416,6 +457,7 @@ class FollowServiceTest {
             followService.unfollowUser("alice", 2L);
 
             verify(followRepository).delete(existing);
+            verify(feedCacheService).invalidate();
             verify(eventLogService).logFollow(eq(alice), eq(bob), eq(true));
         }
 

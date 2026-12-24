@@ -1,0 +1,70 @@
+name: Analytics Tests
+
+on:
+  push:
+    paths:
+      - 'intelligence/analytics/**'
+      - '.github/workflows/analytics.yml'
+  pull_request:
+    paths:
+      - 'intelligence/analytics/**'
+      - '.github/workflows/analytics.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analytics-api-tests:
+    name: Analytics API tests
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: ${{ github.workspace }}/intelligence/analytics/analytics-api
+      DB_PASSWORD: test
+      ANALYTICS_SECRET_KEY: test-secret-key-with-at-least-32-bytes
+      ANALYTICS_DB_NAME: sarv_analytics
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        working-directory: intelligence/analytics/analytics-api
+        run: uv sync --locked
+
+      - name: Run analytics API tests
+        working-directory: intelligence/analytics/analytics-api
+        run: uv run --frozen python -m unittest discover -s tests -v
+
+  analytics-ui-tests:
+    name: Analytics UI checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: intelligence/analytics/analytics-ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: intelligence/analytics/analytics-ui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: node --test
+
+      - name: Build
+        run: npm run build
