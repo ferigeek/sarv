@@ -99,6 +99,9 @@ Services become available at:
 The analytics dashboard allows creation of one administrator account; public
 registration closes after that account exists.
 
+For the production stack behind Caddy with automatic TLS, see
+[`DEPLOYMENT.md`](DEPLOYMENT.md).
+
 ### Tests
 
 ```bash
