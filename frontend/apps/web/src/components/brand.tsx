@@ -8,7 +8,7 @@ export function Brand({ size = 32 }: { size?: number }) {
       className="inline-flex min-h-11 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <img
-        src="/icons/icon_sarv_128.png"
+        src="/icons/icon_sarv.svg"
         alt=""
         width={size}
         height={size}

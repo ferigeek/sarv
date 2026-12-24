@@ -302,15 +302,17 @@ body {
 }
 
 .sidebar-brand-mark {
-  align-items: center;
-  background: var(--app-accent-soft);
-  border-radius: 12px;
-  color: var(--app-accent);
+  border-radius: 10px;
   display: inline-flex;
-  font-size: 20px;
   height: 40px;
-  justify-content: center;
+  overflow: hidden;
   width: 40px;
+}
+
+.sidebar-brand-mark img {
+  display: block;
+  height: 100%;
+  width: 100%;
 }
 
 .sidebar-brand-title {
@@ -386,34 +388,17 @@ body {
 }
 
 .auth-brand-mark {
-  align-items: flex-end;
-  background: var(--app-accent);
-  border-radius: 14px;
+  border-radius: 12px;
   display: inline-flex;
-  gap: 4px;
   height: 48px;
-  justify-content: center;
-  padding: 12px 11px;
+  overflow: hidden;
   width: 48px;
 }
 
-.auth-brand-mark span {
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: 3px 3px 0 0;
+.auth-brand-mark img {
   display: block;
-  width: 6px;
-}
-
-.auth-brand-mark span:nth-child(1) {
-  height: 10px;
-}
-
-.auth-brand-mark span:nth-child(2) {
-  height: 20px;
-}
-
-.auth-brand-mark span:nth-child(3) {
-  height: 15px;
+  height: 100%;
+  width: 100%;
 }
 
 .auth-brand-title {

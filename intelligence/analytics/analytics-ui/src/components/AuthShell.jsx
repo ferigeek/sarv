@@ -12,9 +12,7 @@ export function AuthShell({ title, subtitle, children, footer }) {
       <div className="auth-panel">
         <div className="auth-brand">
           <span className="auth-brand-mark">
-            <span />
-            <span />
-            <span />
+            <img src="/icons/icon_sarv.svg" alt="" />
           </span>
           <div>
             <Typography.Title level={3} className="auth-brand-title">

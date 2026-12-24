@@ -1,6 +1,6 @@
 # سرو (Sarv)
 
-![لوگوی سرو](../assets/icons/icon_sarv_128.png)
+![لوگوی سرو](../assets/icons/icon_sarv.svg)
 
 | لینک | مقدار |
 |------|--------|

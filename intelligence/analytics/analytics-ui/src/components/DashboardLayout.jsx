@@ -71,7 +71,7 @@ function SidebarContent({ selectedKey, onNavigate, user, onLogout }) {
     <div className="sidebar-content">
       <div className="sidebar-brand">
         <span className="sidebar-brand-mark">
-          <LineChartOutlined />
+          <img src="/icons/icon_sarv.svg" alt="" />
         </span>
         <div>
           <Typography.Text strong className="sidebar-brand-title">
