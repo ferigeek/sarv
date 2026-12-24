@@ -1,7 +1,7 @@
 # Sarv (سرو)
 
 <p align="center">
-  <img src="assets/icons/icon_sarv.svg" alt="Sarv logo" width="128" />
+  <img src="assets/icons/icon_sarv_256.png" alt="Sarv logo" width="128" />
 </p>
 
 <p align="center">

@@ -41,7 +41,7 @@ theme:
   icon:
     repo: material/git
   favicon: assets/icons/icon_sarv_32.png
-  logo: assets/icons/icon_sarv.svg
+  logo: assets/icons/icon_sarv_128.png
 
 plugins:
   - search
