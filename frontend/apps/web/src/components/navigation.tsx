@@ -73,7 +73,7 @@ export function LeftNavigation({
             className="rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <img
-              src="/icons/icon_sarv.svg"
+              src="/icons/icon_sarv_32.png"
               alt=""
               width={30}
               height={30}

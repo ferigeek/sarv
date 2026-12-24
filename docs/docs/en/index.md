@@ -1,6 +1,6 @@
 # Sarv (سرو)
 
-![Sarv logo](../assets/icons/icon_sarv.svg)
+![Sarv logo](../assets/icons/icon_sarv_128.png)
 
 | Link | Value |
 |------|-------|

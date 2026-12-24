@@ -25,7 +25,7 @@ export class AppErrorBoundary extends React.Component<
       <main className="flex min-h-dvh items-center justify-center bg-background px-6">
         <div className="max-w-md text-center">
           <img
-            src="/icons/icon_sarv.svg"
+            src="/icons/icon_sarv_128.png"
             alt=""
             className="mx-auto size-14 rounded-none"
           />
