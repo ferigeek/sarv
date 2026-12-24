@@ -32,6 +32,12 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(model.score(["sports news"], []), [])
         self.assertEqual(model.score(["unknown words"], ["sports news"]), [0.0])
 
+    def test_candidates_without_known_tokens_score_zero(self):
+        model = make_model()
+        scores = model.score(["sports news"], ["", "unknown zzzz", "cooking recipe"])
+        self.assertEqual(scores[:2], [0.0, 0.0])
+        self.assertGreater(scores[2], 0.0)
+
     def test_save_and_load_round_trip(self):
         model = make_model()
         history = ["sports news"]

@@ -1,9 +1,10 @@
 import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Sequence
+from typing import Mapping, Sequence
 
-CONTENT_WEIGHT = 0.55
+CONTENT_WEIGHT = 0.40
+AUTHOR_WEIGHT = 0.15
 FOLLOW_WEIGHT = 0.15
 RECENCY_WEIGHT = 0.15
 POPULARITY_WEIGHT = 0.15
@@ -21,6 +22,20 @@ class Post:
     created_at: datetime
     content: str | None = None
     from_followed: bool = False
+    author_id: str | None = None
+    author_affinity: float = 0.0
+
+
+def calculate_author_affinity(weights: Mapping[str, float]) -> dict[str, float]:
+    total = sum(max(weight, 0.0) for weight in weights.values())
+    if total <= 0:
+        return {}
+    denominator = math.log1p(total)
+    return {
+        author_id: math.log1p(weight) / denominator
+        for author_id, weight in weights.items()
+        if weight > 0
+    }
 
 
 def normalize_scores(scores: Sequence[float]) -> list[float]:
@@ -48,9 +63,11 @@ def score_post(post: Post, content_score: float = 0.0, now: datetime | None = No
     age_hours = max((now - post.created_at).total_seconds() / 3600, 0)
     recency = 1 / (1 + age_hours / RECENCY_HALF_LIFE_HOURS)
     content = min(max(content_score, 0.0), 1.0)
+    affinity = min(max(post.author_affinity, 0.0), 1.0)
 
     return (
         CONTENT_WEIGHT * content
+        + AUTHOR_WEIGHT * affinity
         + FOLLOW_WEIGHT * (1.0 if post.from_followed else 0.0)
         + RECENCY_WEIGHT * recency
         + POPULARITY_WEIGHT * popularity

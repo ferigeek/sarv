@@ -1,11 +1,16 @@
 import logging
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from prometheus_fastapi_instrumentator import Instrumentator
 
-from database import get_candidate_posts, get_liked_post_contents
+from database import (
+    check_database,
+    get_author_interaction_weights,
+    get_candidate_posts,
+    get_liked_post_contents,
+)
 from model import load_model
-from scoring import normalize_scores, rank_posts
+from scoring import calculate_author_affinity, normalize_scores, rank_posts
 
 logger = logging.getLogger(__name__)
 
@@ -31,17 +36,27 @@ MODEL = _load_model()
 
 @app.get("/health")
 def health():
+    try:
+        database_ready = check_database()
+    except Exception:
+        logger.exception("Database health check failed")
+        database_ready = False
+    if not database_ready:
+        raise HTTPException(status_code=503, detail="Database unavailable")
     return {"status": "ok", "model_loaded": MODEL is not None}
 
 
 @app.get("/feed")
 def get_feed(
-    user_id: str,
+    user_id: str = Query(..., pattern=r"^\d+$", description="Numeric user ID"),
     page: int = Query(0, ge=0, description="Zero-based page index"),
     size: int = Query(20, ge=1, le=100, description="Page size"),
 ):
     posts = get_candidate_posts(user_id)
     history = get_liked_post_contents(user_id)
+    affinities = calculate_author_affinity(get_author_interaction_weights(user_id))
+    for post in posts:
+        post.author_affinity = affinities.get(post.author_id or "", 0.0)
 
     raw_scores = _score_contents(history, [post.content or "" for post in posts])
     ranked = rank_posts(posts, normalize_scores(raw_scores))

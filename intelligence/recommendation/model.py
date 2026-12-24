@@ -71,13 +71,20 @@ class RecommendationModel:
             history_tensor[0, index, : len(item)] = torch.tensor(item)
 
         candidate_tensor = torch.zeros(1, len(candidates), MAX_TOKENS, dtype=torch.long)
+        usable = []
         for index, text in enumerate(candidates):
             item = self.encode(text)
-            if item:
+            has_known_tokens = any(item)
+            usable.append(has_known_tokens)
+            if has_known_tokens:
                 candidate_tensor[0, index, : len(item)] = torch.tensor(item)
 
         logits = self.network(history_tensor, candidate_tensor)
-        return torch.sigmoid(logits[0]).tolist()
+        scores = torch.sigmoid(logits[0]).tolist()
+        return [
+            score if has_known_tokens else 0.0
+            for score, has_known_tokens in zip(scores, usable)
+        ]
 
     def save(self, path: str | Path) -> None:
         target = Path(path)

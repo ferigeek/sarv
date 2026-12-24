@@ -12,7 +12,13 @@ NOW = datetime(2026, 1, 10, 12, 0, tzinfo=UTC)
 client = TestClient(main.app)
 
 
-def post(post_id: str, content: str = "", likes: int = 0, followed: bool = False) -> Post:
+def post(
+    post_id: str,
+    content: str = "",
+    likes: int = 0,
+    followed: bool = False,
+    author_id: str = "10",
+) -> Post:
     return Post(
         post_id=post_id,
         like_count=likes,
@@ -21,6 +27,7 @@ def post(post_id: str, content: str = "", likes: int = 0, followed: bool = False
         created_at=NOW,
         content=content,
         from_followed=followed,
+        author_id=author_id,
     )
 
 
@@ -36,9 +43,10 @@ class FailingModel:
 
 class FeedApiTest(unittest.TestCase):
     @patch.object(main, "get_liked_post_contents", return_value=["liked cooking post"])
+    @patch.object(main, "get_author_interaction_weights", return_value={})
     @patch.object(main, "get_candidate_posts")
     @patch.object(main, "MODEL", StubModel())
-    def test_feed_uses_model_order_and_paginates(self, candidates, _history):
+    def test_feed_uses_model_order_and_paginates(self, candidates, _weights, _history):
         candidates.return_value = [
             post("1", "sports"),
             post("2", "cooking"),
@@ -64,9 +72,10 @@ class FeedApiTest(unittest.TestCase):
         )
 
     @patch.object(main, "get_liked_post_contents", return_value=[])
+    @patch.object(main, "get_author_interaction_weights", return_value={})
     @patch.object(main, "get_candidate_posts")
     @patch.object(main, "MODEL", StubModel())
-    def test_missing_history_uses_social_ranking(self, candidates, _history):
+    def test_missing_history_uses_social_ranking(self, candidates, _weights, _history):
         candidates.return_value = [
             post("1", "one"),
             post("2", "two", likes=20),
@@ -82,9 +91,10 @@ class FeedApiTest(unittest.TestCase):
         )
 
     @patch.object(main, "get_liked_post_contents", return_value=["liked cooking post"])
+    @patch.object(main, "get_author_interaction_weights", return_value={})
     @patch.object(main, "get_candidate_posts")
     @patch.object(main, "MODEL", None)
-    def test_missing_model_falls_back_to_social_ranking(self, candidates, _history):
+    def test_missing_model_falls_back_to_social_ranking(self, candidates, _weights, _history):
         candidates.return_value = [
             post("1", "one"),
             post("2", "two", likes=20),
@@ -99,9 +109,10 @@ class FeedApiTest(unittest.TestCase):
         )
 
     @patch.object(main, "get_liked_post_contents", return_value=["liked cooking post"])
+    @patch.object(main, "get_author_interaction_weights", return_value={})
     @patch.object(main, "get_candidate_posts")
     @patch.object(main, "MODEL", FailingModel())
-    def test_model_failure_does_not_break_feed(self, candidates, _history):
+    def test_model_failure_does_not_break_feed(self, candidates, _weights, _history):
         candidates.return_value = [
             post("1", "sports"),
             post("2", "cooking", likes=10),
@@ -122,15 +133,53 @@ class FeedApiTest(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         candidates.assert_not_called()
 
+    @patch.object(main, "get_candidate_posts")
+    def test_invalid_user_id_is_rejected(self, candidates):
+        response = client.get("/feed", params={"user_id": "not-a-number"})
+        self.assertEqual(response.status_code, 422)
+        candidates.assert_not_called()
+
+    @patch.object(main, "get_liked_post_contents", return_value=[])
+    @patch.object(main, "get_author_interaction_weights", return_value={"20": 5.0})
+    @patch.object(main, "get_candidate_posts")
+    @patch.object(main, "MODEL", None)
+    def test_author_interactions_boost_ranking(self, candidates, _weights, _history):
+        candidates.return_value = [
+            post("1", author_id="10"),
+            post("2", author_id="20"),
+        ]
+
+        response = client.get("/feed", params={"user_id": "7"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["post_id"] for item in response.json()["posts"]],
+            ["2", "1"],
+        )
+
     def test_health_reports_model_state(self):
-        with patch.object(main, "MODEL", StubModel()):
+        with (
+            patch.object(main, "MODEL", StubModel()),
+            patch.object(main, "check_database", return_value=True),
+        ):
             response = client.get("/health")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok", "model_loaded": True})
 
-        with patch.object(main, "MODEL", None):
+        with (
+            patch.object(main, "MODEL", None),
+            patch.object(main, "check_database", return_value=True),
+        ):
             response = client.get("/health")
         self.assertEqual(response.json(), {"status": "ok", "model_loaded": False})
+
+    def test_health_fails_when_database_is_unavailable(self):
+        with (
+            patch.object(main, "MODEL", StubModel()),
+            patch.object(main, "check_database", return_value=False),
+        ):
+            response = client.get("/health")
+        self.assertEqual(response.status_code, 503)
 
 
 if __name__ == "__main__":

@@ -3,11 +3,13 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from scoring import (
+    AUTHOR_WEIGHT,
     CONTENT_WEIGHT,
     FOLLOW_WEIGHT,
     POPULARITY_WEIGHT,
     RECENCY_WEIGHT,
     Post,
+    calculate_author_affinity,
     normalize_scores,
     rank_posts,
     score_post,
@@ -25,6 +27,7 @@ def post(
     views: int = 0,
     age_hours: float = 0,
     from_followed: bool = False,
+    author_affinity: float = 0.0,
 ) -> Post:
     return Post(
         post_id=post_id,
@@ -33,6 +36,7 @@ def post(
         view_count=views,
         created_at=NOW - timedelta(hours=age_hours),
         from_followed=from_followed,
+        author_affinity=author_affinity,
     )
 
 
@@ -48,6 +52,32 @@ class ScoringTest(unittest.TestCase):
         without_content = score_post(post(age_hours=1000), 0.0, NOW)
         with_content = score_post(post(age_hours=1000), 1.0, NOW)
         self.assertAlmostEqual(with_content - without_content, CONTENT_WEIGHT, places=6)
+
+    def test_author_affinity_adds_weight_and_is_clamped(self):
+        plain = score_post(post(age_hours=1000), 0.0, NOW)
+        related = score_post(post(age_hours=1000, author_affinity=1.0), 0.0, NOW)
+        clamped = score_post(post(age_hours=1000, author_affinity=5.0), 0.0, NOW)
+        self.assertAlmostEqual(related - plain, AUTHOR_WEIGHT, places=6)
+        self.assertAlmostEqual(clamped, related, places=6)
+
+    def test_author_affinity_normalizes_interactions_per_user(self):
+        affinity = calculate_author_affinity({"1": 9.0, "2": 1.0})
+        total = 10.0
+        self.assertAlmostEqual(affinity["1"], math.log1p(9.0) / math.log1p(total), places=6)
+        self.assertAlmostEqual(affinity["2"], math.log1p(1.0) / math.log1p(total), places=6)
+        self.assertGreater(affinity["1"], affinity["2"])
+        self.assertGreater(affinity["2"], 0.0)
+
+    def test_author_affinity_ignores_empty_and_nonpositive_weights(self):
+        self.assertEqual(calculate_author_affinity({}), {})
+        self.assertEqual(calculate_author_affinity({"1": 0.0, "2": -1.0}), {})
+
+    def test_author_affinity_is_bounded_by_total_user_engagement(self):
+        single_author = calculate_author_affinity({"1": 1.0})
+        mixed_engagement = calculate_author_affinity({"1": 1.0, "2": 9.0})
+        self.assertAlmostEqual(single_author["1"], 1.0, places=6)
+        self.assertLess(mixed_engagement["1"], single_author["1"])
+        self.assertGreater(mixed_engagement["2"], mixed_engagement["1"])
 
     def test_followed_author_adds_follow_weight(self):
         plain = score_post(post(age_hours=1000), 0.0, NOW)
@@ -81,7 +111,13 @@ class ScoringTest(unittest.TestCase):
             rank_posts([first], [0.0, 1.0], now=NOW)
 
     def test_weights_sum_to_one(self):
-        total = CONTENT_WEIGHT + FOLLOW_WEIGHT + RECENCY_WEIGHT + POPULARITY_WEIGHT
+        total = (
+            CONTENT_WEIGHT
+            + AUTHOR_WEIGHT
+            + FOLLOW_WEIGHT
+            + RECENCY_WEIGHT
+            + POPULARITY_WEIGHT
+        )
         self.assertAlmostEqual(total, 1.0)
         self.assertTrue(math.isfinite(total))
 
