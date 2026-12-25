@@ -1,0 +1,120 @@
+% تنظیمات کلی قالب گزارش
+
+% اندازه صفحه و حاشیه‌ها
+\usepackage[
+  a4paper,
+  top=28mm,
+  bottom=25mm,
+  right=28mm,
+  left=22mm,
+  headheight=15pt,
+  headsep=7mm,
+  footskip=12mm
+]{geometry}
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{tikz}
+\usepackage[table]{xcolor}
+\definecolor{sarvgreen}{HTML}{157454}
+\definecolor{sarvaccent}{HTML}{26BA83}
+\definecolor{sarvsoft}{HTML}{E8F6F0}
+\definecolor{sarvborder}{HTML}{B7E4D2}
+\definecolor{bodytext}{HTML}{1F2937}
+\definecolor{mutedtext}{HTML}{64748B}
+
+\usepackage{amsmath}
+\usepackage{booktabs,longtable,array,tabularx,multirow}
+\usepackage{pdflscape}
+\usepackage{caption}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+\usepackage[hidelinks,bookmarks=true,bookmarksnumbered=true]{hyperref}
+\usepackage{xepersian}
+
+% قلم فارسی و ارقام (Gandom v0.8 فقط وزن Regular دارد؛ وزن‌های دیگر به آن نگاشت شده‌اند)
+\settextfont[
+  Path=assets/fonts/,
+  BoldFont=Gandom.ttf,
+  ItalicFont=Gandom.ttf,
+  BoldItalicFont=Gandom.ttf
+]{Gandom.ttf}
+\setdigitfont[
+  Path=assets/fonts/,
+  BoldFont=Gandom.ttf,
+  ItalicFont=Gandom.ttf,
+  BoldItalicFont=Gandom.ttf
+]{Gandom.ttf}
+
+% فاصله سطرها و پاراگراف‌ها
+\linespread{1.45}
+\selectfont
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em plus 0.1em minus 0.08em}
+\emergencystretch=2em
+
+% فهرست‌ها
+\setlist[itemize]{topsep=0.35em,itemsep=0.15em,parsep=0.15em,leftmargin=1.6em}
+\setlist[enumerate]{topsep=0.35em,itemsep=0.15em,parsep=0.15em,leftmargin=1.8em}
+
+% جدول‌ها
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{6pt}
+
+% عنوان شکل‌ها و جدول‌ها
+\DeclareCaptionFont{sarv}{\color{sarvgreen}}
+\captionsetup{font=small,labelfont={sarv,small},labelsep=quad,skip=6pt}
+
+% نام‌های فارسی
+\AtBeginDocument{%
+  \renewcommand{\contentsname}{فهرست مطالب}%
+  \renewcommand{\listfigurename}{فهرست شکل‌ها}%
+  \renewcommand{\listtablename}{فهرست جدول‌ها}%
+  \renewcommand{\figurename}{شکل}%
+  \renewcommand{\tablename}{جدول}%
+}
+
+% سرصفحه و پاصفحه
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\small\color{mutedtext}\ReportShortTitle}
+\fancyhead[L]{\small\color{mutedtext}\leftmark}
+\fancyfoot[C]{\small\color{sarvgreen}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{{\color{sarvborder}\hrule height\headrulewidth width\headwidth}\vspace{-\headrulewidth}}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\color{sarvgreen}\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \renewcommand{\headrule}{}%
+}
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+
+% سبک فصل‌ها و بخش‌ها
+\titleformat{\chapter}[display]
+  {\normalfont\LARGE\color{sarvgreen}}
+  {\small\color{sarvaccent}\chaptertitlename\ \thechapter}
+  {0.45em}
+  {\fontsize{24}{32}\selectfont\color{sarvgreen}}
+  [\vspace{0.55em}{\color{sarvaccent}\titlerule[1pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{28pt}
+
+\titleformat{\section}[hang]
+  {\normalfont\large\color{sarvgreen}}
+  {\thesection}{0.55em}{}
+\titlespacing*{\section}{0pt}{1.2em}{0.65em}
+
+\titleformat{\subsection}[hang]
+  {\normalfont\large\color{bodytext}}
+  {\thesubsection}{0.55em}{}
+\titlespacing*{\subsection}{0pt}{1em}{0.45em}
+
+% رنگ پیوندهای داخلی در صورت فعال‌سازی
+\hypersetup{
+  linkcolor=sarvgreen,
+  urlcolor=sarvaccent,
+  citecolor=sarvgreen
+}

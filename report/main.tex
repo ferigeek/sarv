@@ -1,0 +1,49 @@
+\documentclass[a4paper,12pt,oneside]{report}
+
+\input{metadata}
+\input{styles/settings}
+\input{styles/commands}
+
+\hypersetup{
+  pdftitle={\ReportTitle},
+  pdfauthor={فرنام سرمیلی},
+  pdfsubject={پروژه کارشناسی رشته علوم کامپیوتر},
+  pdfkeywords={شبکه اجتماعی, سرو, فید هوشمند, یادگیری ماشین, تحلیل رفتار کاربران}
+}
+
+\begin{document}
+
+\input{frontmatter/titlepage}
+
+\pagenumbering{harfi}
+\input{frontmatter/abstract}
+
+\clearpage
+\markboth{فهرست مطالب}{}
+\tableofcontents
+
+\clearpage
+\markboth{فهرست شکل‌ها}{}
+\listoffigures
+
+\clearpage
+\markboth{فهرست جدول‌ها}{}
+\listoftables
+
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/01-introduction}
+\input{chapters/02-requirements}
+\input{chapters/03-architecture}
+\input{chapters/04-database}
+\input{chapters/05-backend}
+\input{chapters/06-recommendation}
+\input{chapters/07-frontend}
+\input{chapters/08-analytics}
+\input{chapters/09-evaluation}
+\input{chapters/10-conclusion}
+
+\input{backmatter/appendix-api}
+
+\end{document}
