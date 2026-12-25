@@ -1,0 +1,50 @@
+flowchart LR
+    user(["User / Browser"])
+
+    subgraph app["Application services (Docker Compose)"]
+        fe["Frontend SPA<br/>React + nginx · :3000"]
+        be["Core Backend<br/>Spring Boot · :8080"]
+        rec["Recommendation Service<br/>FastAPI · :8000"]
+        an_api["Analytics API<br/>FastAPI · :8001"]
+        an_ui["Analytics UI<br/>React + nginx · :3002"]
+    end
+
+    subgraph data["Data layer"]
+        pg[("PostgreSQL · :5432<br/>sarv + sarv_analytics")]
+        redis[("Redis · :6379")]
+        uploads[("uploads volume<br/>media files")]
+    end
+
+    subgraph mon["Monitoring"]
+        prom["Prometheus · :9090"]
+        graf["Grafana · :3001"]
+        pgexp["postgres_exporter · :9187"]
+        redisexp["redis_exporter · :9121"]
+    end
+
+    admin(["Analytics User / Browser"])
+
+    user --> fe
+    fe -->|"/api/* proxied"| be
+    admin --> an_ui
+    an_ui -->|"/api/* proxied"| an_api
+
+    be -->|SQL / Flyway| pg
+    be -->|"feed cache + rate limiting"| redis
+    be -->|"read / write media"| uploads
+    be -->|"GET /feed"| rec
+    be -->|"GET /api/analytics/public/topics"| an_api
+
+    rec -->|"SQL read - candidates"| pg
+    an_api -->|"SQL read-only: sarv<br/>read/write: sarv_analytics"| pg
+    an_api -->|"topics cache"| redis
+
+    pgexp --> pg
+    redisexp --> redis
+
+    prom -.->|"scrape /actuator/prometheus"| be
+    prom -.->|"scrape /metrics"| rec
+    prom -.->|"scrape /metrics"| an_api
+    prom -.->|scrape| pgexp
+    prom -.->|scrape| redisexp
+    graf -->|PromQL| prom

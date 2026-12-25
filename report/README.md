@@ -46,6 +46,9 @@ report/
 ├── backmatter/
 │   └── appendix-api.tex      # پیوست
 └── assets/
+    ├── diagrams/
+    │   ├── system.mmd
+    │   └── recommendation-workflow.mmd
     ├── fonts/
     │   ├── Gandom.ttf
     │   └── LICENSE-Gandom.txt
@@ -64,6 +67,8 @@ report/
 
 ## تصاویر و نمودارها
 
-- نشان صفحه عنوان از `assets/icons/icon_sarv_1024.png` گرفته شده است.
+- نشان صفحه عنوان از `assets/icons/icon_sarv_1024.png` گرفته شده است و نشان گیت‌هاب در `assets/images/github_logo.pdf` قرار دارد.
 - نمودارهای موارد کاربری، توالی و ERD از فایل‌های SVG موجود در `docs/docs/assets/` به PDF برداری تبدیل شده‌اند.
+- نمودار معماری کلان سامانه از کد Mermaid در `assets/diagrams/system.mmd` به `assets/images/system_architecture.pdf` تبدیل شده است.
+- نمودار روند کاری سرویس پیشنهاددهنده از کد Mermaid در `assets/diagrams/recommendation-workflow.mmd` به `assets/images/recommendation_workflow.pdf` تبدیل شده است.
 - تصاویر داشبورد، فید وب و Grafana از `docs/docs/assets/evaluation/` کپی شده‌اند.

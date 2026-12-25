@@ -1,0 +1,58 @@
+flowchart TD
+    Backend["Core Backend"] -->|"GET /api/feed/recommended"| API["Recommendation API (FastAPI)"]
+    Backend -.->|"on failure: chronological feed"| Fallback["Backend fallback"]
+
+    API -->|"GET /feed?user_id=&page=&size="| Feed["get_feed(user_id, page, size)"]
+
+    subgraph Startup["Service startup"]
+        ModelLoad["Load content model artifact\n(mind_content_model.joblib)"] --> ModelReady{"Model available?"}
+        ModelReady -->|"yes"| ModelOn["Content scoring enabled"]
+        ModelReady -->|"no / load error"| ModelOff["Log error; content scores = 0"]
+    end
+
+    subgraph Candidates["1. Candidate generation (CandidateGenerator)"]
+        Trending["Trending posts\nlast 7 days, NORMAL, not deleted\ntop 100 by likes + views"]
+        Following["Posts from followed authors\nlast 7 days, limit 50\nflag: from_followed"]
+        Followers["Posts from follower authors\nlast 7 days, limit 50"]
+        Merge["Merge and deduplicate by post ID\npreserve order, OR from_followed flag"]
+        History["User liked-post text history\nlast 20 liked posts, oldest to newest"]
+        Affinity["Author affinity\nlast 90 days of event_logs\nviews weight 0.1; like/comment/repost/quote weight 1\nlog-normalize per author"]
+        Trending --> Merge
+        Following --> Merge
+        Followers --> Merge
+    end
+
+    Feed --> Candidates
+    Candidates --> DB[("PostgreSQL")]
+
+    subgraph Content["2. Content relevance (MIND model)"]
+        Guard{"History and text available\nand model loaded?"}
+        TFIDF["TF-IDF transform\nhistory + candidate texts"]
+        Feat["Build 4 features per candidate:\n- mean similarity to history centroid\n- max similarity to 5 most recent liked posts\n- similarity to latest liked post\n- log(1 + history size)"]
+        LR["Logistic regression\nP(relevant)"]
+        Norm["Min-max normalize scores\nwithin this request to [0, 1]"]
+        Zero["Use 0.0 for every candidate"]
+        Guard -->|"yes"| TFIDF --> Feat --> LR --> Norm
+        Guard -->|"no / error"| Zero
+    end
+
+    Merge --> Guard
+    History --> Guard
+    ModelLoad --> Guard
+
+    subgraph Ranking["3. Score and rank (scoring.py)"]
+        Signals["Per-candidate score:\n0.40 content relevance\n+ 0.15 author affinity\n+ 0.15 followed author\n+ 0.15 recency (48h time constant)\n+ 0.15 popularity\n(popularity = log1p(2*likes + views - 2*dislikes) / log1p(100), capped at 1)"]
+        Sort["Sort descending by score\nstable tie-break: created_at, post_id"]
+        Page["Slice page * size .. (page + 1) * size"]
+        Response["JSON response:\nuser_id, posts[{post_id, score}], page, size, total"]
+    end
+
+    Norm --> Signals
+    Zero --> Signals
+    Affinity --> Signals
+    Merge --> Signals
+    Signals --> Sort --> Page --> Response
+    Response --> API
+
+    API --> Health["GET /health\nstatus + model_loaded"]
+    API --> Metrics["GET /metrics\nPrometheus metrics\n(excludes /health and /metrics)"]
